@@ -25,10 +25,10 @@ const double Ethr_HFp  = 9.5;
 const double Ethr_HFm  = 9.;
 const double Ethr_EC2p = 3.5;
 const double Ethr_EC2m = 3.5;
-const double Ethr_EC1p = 2.;   // placeholder -- to be filled in
-const double Ethr_EC1m = 1.5;   // placeholder -- to be filled in
-const double Ethr_BBp  = 3.;   // placeholder -- to be filled in
-const double Ethr_BBm  = 3.;   // placeholder -- to be filled in
+const double Ethr_EC1p = 2.;   
+const double Ethr_EC1m = 1.5;   
+const double Ethr_BBp  = 3.;   
+const double Ethr_BBm  = 3.;   
 
 // Noise threshold on the PF candidate energy as a function of (signed) eta.
 double pfEThreshold(double eta)
@@ -48,11 +48,12 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
     std::cout << "Input file: " << fin << std::endl;
     std::cout << "Output file: " << fout << std::endl;
 
-    tree t;
+    tree t("ak4PFJetAnalyzer/t");
     if (fin != "") {
         t.Add(fin);
     } else {
-        fin = "/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_v2/260908_062207/0000/HiForestMiniAOD_1*.root";
+        // fin = "/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_v2/260908_062207/0000/HiForestMiniAOD_1*.root";
+        fin = "/u/user/lidakal/SE_UserHome/gmgm2qqbar_pthat10_5p36TeV_v2/crab_gmgm2qqbar_pthat10_5p36TeV-FOREST/261114_063954/0000/HiForestMiniAOD_*.root";
         t.Add(fin);
     }
     t.Init();
@@ -103,25 +104,25 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
         int imax_left2  = -1; // second smallest eta
 
         for (int i=0; i<t.nPF; i++) {
-            double pfEta = t.pfEta->at(i);
-            double pfE   = t.pfE->at(i);
+            double pfeta = t.pfEta->at(i);
+            double pfe   = t.pfE->at(i);
 
             // noise cut (region-dependent, signed eta)
-            if (pfE < pfEThreshold(pfEta)) continue;
+            if (pfe < pfEThreshold(pfeta)) continue;
 
             // right: keep top two largest eta
-            if (imax_right < 0 || pfEta > t.pfEta->at(imax_right)) {
+            if (imax_right < 0 || pfeta > t.pfEta->at(imax_right)) {
                 imax_right2 = imax_right;
                 imax_right  = i;
-            } else if (imax_right2 < 0 || pfEta > t.pfEta->at(imax_right2)) {
+            } else if (imax_right2 < 0 || pfeta > t.pfEta->at(imax_right2)) {
                 imax_right2 = i;
             }
 
             // left: keep top two smallest eta
-            if (imax_left < 0 || pfEta < t.pfEta->at(imax_left)) {
+            if (imax_left < 0 || pfeta < t.pfEta->at(imax_left)) {
                 imax_left2 = imax_left;
                 imax_left  = i;
-            } else if (imax_left2 < 0 || pfEta < t.pfEta->at(imax_left2)) {
+            } else if (imax_left2 < 0 || pfeta < t.pfEta->at(imax_left2)) {
                 imax_left2 = i;
             }
         }

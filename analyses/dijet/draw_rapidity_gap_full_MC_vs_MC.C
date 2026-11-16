@@ -168,18 +168,19 @@ void draw_rapidity_gap_full_MC_vs_MC(bool useYRange = true, double yMin = -1., d
 
     TString suffix_data = "_0n0n_noRG_jteta1p0";
     TString suffix_mc = "_noRG_jteta1p0";
-    TString outtag = "data_vs_MC"; // used in the output file names
+    TString outtag = "data_0n0n_vs_MC"; // used in the output file names
 
     // samples to compare (add more entries to each list to add a sample)
     std::vector<TString> samples = {
         "hiforwardAll_2024rereco",
         "beamA_diffraction_pthat10",
         "beamA_qcd_pthat10",
+        "gmgm2qqbar_pthat10"
     };
-    std::vector<TString> labels = {"0n0n Data", "Diffraction", "QCD"};
-    std::vector<int> colors = {kBlack, cmsBlue, cmsRed};
-    std::vector<int> markers_x = {kFullCircle, kFullTriangleUp, kFullSquare}; // first gap
-    std::vector<int> markers_y = {kOpenCircle, kOpenTriangleUp, kOpenSquare}; // second gap
+    std::vector<TString> labels = {"0nXn Data", "Diffraction", "QCD", "#gamma#gamma"};
+    std::vector<int> colors = {kBlack, cmsBlue, cmsRed, cmsLightOlive};
+    std::vector<int> markers_x = {kFullCircle, kFullTriangleUp, kFullTriangleDown, kFullSquare}; // first gap
+    std::vector<int> markers_y = {kOpenCircle, kOpenTriangleUp, kOpenTriangleDown, kOpenSquare}; // second gap
 
     bool isData = false;
     std::vector<TFile *> fins;
