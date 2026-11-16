@@ -39,10 +39,25 @@ class tree {
         bool passEC2m = true;
         int iPF_EC2m = -1;
 
+        double FRG_trk = -1;
+        int iPF_FRG_trk = -1;
+        double BRG_trk = -1;
+        int iPF_BRG_trk = -1;
+
         double FRG = -1;
         int iPF_FRG = -1;
         double BRG = -1;
         int iPF_BRG = -1;
+
+        // Noise thresholds [GeV]
+        const double Ethr_HFp  = 9.5;
+        const double Ethr_HFm  = 9.;
+        const double Ethr_EC2p = 3.5;
+        const double Ethr_EC2m = 3.5;
+        const double Ethr_EC1p = 2.;   
+        const double Ethr_EC1m = 1.5;   
+        const double Ethr_BBp  = 3.;   
+        const double Ethr_BBm  = 3.;   
 
         tree(TString="ak0PFJetAnalyzer/t");
         ~tree();
@@ -65,8 +80,8 @@ class tree {
         bool pass0nXnInclusive(Float_t, Float_t);
         bool passXnXn(Float_t, Float_t);
         bool pfIsCharged(Int_t id);
-        void calcRapGap(Long64_t ientry,
-            bool chargedOnly=true, double trackerLim=2.5, double PFPtMin=0.2);
+        double pfEThreshold(double eta);
+        void calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, double PFPtMin=0.2);
         void EntryCount();
 
         bool isMC = false;
@@ -317,31 +332,38 @@ void tree::GetEntry(Long64_t ientry) {
     iPF_HFp = -1;
     passHFm = true;
     iPF_HFm = -1;
+
     passEC2p = true;
     iPF_EC2p = -1;
     passEC2m = true;
     iPF_EC2m = -1;
+
+    FRG_trk = -1;
+    iPF_FRG_trk = -1;
+    BRG_trk = -1;
+    iPF_BRG_trk = -1;
+
     FRG = -1;
     iPF_FRG = -1;
     BRG = -1;
     iPF_BRG = -1;
 }
 
-void tree::calcRapGap(Long64_t ientry,
-    bool chargedOnly=true, double trackerLim=2.5, double PFPtMin=0.2) {
+double tree::pfEThreshold(double eta)
+{
+    if (eta >= 3.0)  return Ethr_HFp;    // HF+  [3.0, 5.0]
+    if (eta >= 2.5)  return Ethr_EC2p;   // EC2+ [2.5, 3.0)
+    if (eta >= 1.3)  return Ethr_EC1p;   // EC1+ [1.3, 2.5)
+    if (eta >= 0.0)  return Ethr_BBp;    // BB+  [0.0, 1.3)
+    if (eta >= -1.3) return Ethr_BBm;    // BB-  [-1.3, 0.0)
+    if (eta >= -2.5) return Ethr_EC1m;   // EC1- [-2.5, -1.3)
+    if (eta >= -3.0) return Ethr_EC2m;   // EC2- [-3.0, -2.5)
+    return Ethr_HFm;                     // HF-  [-5.0, -3.0)
+}
+
+void tree::calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, double PFPtMin=0.2) {
     
     GetEntry(ientry); // renew RG values from previous event inside GetEntry()
-
-    // Empty HF, EC2 thresholds
-    double Ethr_HFp = 9.5; // GeV
-    double Ethr_HFm = 9.;
-    double Ethr_EC2p = 3.5;
-    double Ethr_EC2m = 3.5;
-
-    // Rap. gap in tracker
-    int imaxEta_forward_tracker = -1;
-    int imaxEta_backward_tracker = -1;
-
     
     for (int i=0; i<nPF; i++) {
         double pfeta = pfEta->at(i);
@@ -373,20 +395,38 @@ void tree::calcRapGap(Long64_t ientry,
             if (pfeta > Ethr_EC2m) passEC2m = false;
         }
 
-        // RG in tracker
-        double maxEta_forward_tracker = (iPF_FRG >= 0) ? pfEta->at(iPF_FRG) : -trackerLim; // look from -trkLim -> +trkLim
-        double maxEta_backward_tracker = (iPF_BRG >= 0) ? pfEta->at(iPF_BRG) : +trackerLim; // look from +trkLim -> -trkLim
-        if (((!chargedOnly)||pfIsCharged(pfid)) && (std::abs(pfeta) < trackerLim) && (pfpt > PFPtMin) && (pfeta > maxEta_forward_tracker)) iPF_FRG = i;
-        if (((!chargedOnly)||pfIsCharged(pfid)) && (std::abs(pfeta) < trackerLim) && (pfpt > PFPtMin) && (pfeta < maxEta_backward_tracker)) iPF_BRG = i;
+        // RG in full detector (charged+neutral, E > Ethr)
+        double maxEta_forward = (iPF_FRG >= 0) ? pfEta->at(iPF_FRG) : -detLim; // look for -detLim -> +detLim for the rightmost candidate
+        double maxEta_backward = (iPF_BRG >= 0) ? pfEta->at(iPF_BRG) : +detLim; // look for +detLim -> -detLim for the leftmost candidate
+        if (pfe > pfEThreshold(pfeta)) {
+            if (pfeta > maxEta_forward) iPF_FRG = i;
+            if (pfeta < maxEta_backward) iPF_BRG = i;
+        }
+
+        // RG in tracker (charged only, pT > 0.2 GeV)
+        double maxEta_forward_tracker = (iPF_FRG_trk >= 0) ? pfEta->at(iPF_FRG_trk) : -trkLim; // look from -trkLim -> +trkLim
+        double maxEta_backward_tracker = (iPF_BRG_trk >= 0) ? pfEta->at(iPF_BRG_trk) : +trkLim; // look from +trkLim -> -trkLim
+        if (pfIsCharged(pfid) && (std::abs(pfeta) < trkLim) && (pfpt > PFPtMin)) {
+            if (pfeta > maxEta_forward_tracker) iPF_FRG_trk = i;
+            if (pfeta < maxEta_backward_tracker) iPF_BRG_trk = i;
+        }
     }
 
-    // RG in tracker
-    double maxEta_forward_tracker = (iPF_FRG >= 0) ? pfEta->at(iPF_FRG) : -999;
-    double maxEta_backward_tracker = (iPF_BRG >= 0) ? pfEta->at(iPF_BRG) : -999;
+    // RG in full detector
+    double maxEta_forward = (iPF_FRG >= 0) ? pfEta->at(iPF_FRG) : -detLim;
+    double maxEta_backward = (iPF_BRG >= 0) ? pfEta->at(iPF_BRG) : +detLim;
     if ((iPF_FRG < 0) || (iPF_BRG < 0)) 
+        std::cout << "Warning: No PF candidates found in full detector for entry " << ientry << std::endl;
+    FRG = detLim - maxEta_forward;
+    BRG = detLim + maxEta_backward;
+
+    // RG in tracker
+    double maxEta_forward_tracker = (iPF_FRG_trk >= 0) ? pfEta->at(iPF_FRG_trk) : -trkLim;
+    double maxEta_backward_tracker = (iPF_BRG_trk >= 0) ? pfEta->at(iPF_BRG_trk) : +trkLim;
+    if ((iPF_FRG_trk < 0) || (iPF_BRG_trk < 0)) 
         std::cout << "Warning: No PF candidates found in tracker for entry " << ientry << std::endl;
-    FRG = trackerLim - maxEta_forward_tracker;
-    BRG = trackerLim + maxEta_backward_tracker;
+    FRG_trk = trkLim - maxEta_forward_tracker;
+    BRG_trk = trkLim + maxEta_backward_tracker;
 }
 
 bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, bool dijetcond=true, bool activitycond=true, bool rapgapcond=true) {
@@ -413,9 +453,9 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
     // zdc cuts for 0n0n
     if (zdccond) {
         if (!isMC) {
-            // if (!pass0n0n(sumPlus, sumMinus)) return false;
+            if (!pass0n0n(sumPlus, sumMinus)) return false;
             // if (!pass0nXnInclusive(sumPlus, sumMinus)) return false;
-            if (!pass0nXnOneSided(sumPlus, sumMinus)) return false;
+            // if (!pass0nXnOneSided(sumPlus, sumMinus)) return false;
             // if (!passXn0nOneSided(sumPlus, sumMinus)) return false;
             // if (!passXnXn(sumPlus, sumMinus)) return false;
         }
@@ -430,7 +470,7 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
         nEntriesPassJetKin++;
         for (Int_t ijet=0; ijet<2; ijet++) {
             // jet kinematics
-            if (std::abs(jteta[ijet]) > 1.) return false;
+            if (std::abs(jteta[ijet]) > 2.5) return false;
             // std::cout << "\tPassed dijet kinematics, nref=" << nref << std::endl;
             // jet id selections
             if (!passJetID(jteta[ijet], 
@@ -466,7 +506,7 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
         double ptmin = 0.2;
         calcRapGap(ientry, true, lim, ptmin);
         // HF + EC2 cuts
-        if (FRG>BRG) {
+        if (FRG_trk>BRG_trk) {
             if (!passHFp) return false;
             // if (!passEC2p) return false;
         } else {
@@ -478,10 +518,10 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
         nEntriesPassHF++;
 
         // Tracker RG
-        // if (FRG>BRG) {
-        //     if (FRG<1.2) return false;
+        // if (FRG_trk>BRG_trk) {
+        //     if (FRG_trk<1.2) return false;
         // } else {
-        //     if (BRG<1.2) return false;
+        //     if (BRG_trk<1.2) return false;
         // }
         // nEntriesPassRG++;
     }
@@ -556,7 +596,7 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
     if (rapgapcond) {
         // TODO: Would need to do this on collection of gen particles (HiGenParticleAna/hi)
         // HF + EC2 cuts
-        // if (FRG>BRG) {
+        // if (FRG_trk>BRG_trk) {
         //     if (!passHFp) return false;
         //     if (!passEC2p) return false;
         // } else {
@@ -566,10 +606,10 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
         // nEntriesPassHF++;
 
         // Tracker RG
-        // if (FRG>BRG) {
-        //     if (FRG<1.2) return false;
+        // if (FRG_trk>BRG_trk) {
+        //     if (FRG_trk<1.2) return false;
         // } else {
-        //     if (BRG<1.2) return false;
+        //     if (BRG_trk<1.2) return false;
         // }
         // nEntriesPassRG++;
     }
