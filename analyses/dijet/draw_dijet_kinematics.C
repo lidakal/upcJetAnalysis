@@ -1,5 +1,149 @@
 #include "../../cms_palette.h"
+#include <map>
+#include <vector>
 
+// ---------------------------------------------------------------------------
+// One entry per MC sample. To add a sample, add ONE line in makeSamples().
+// ---------------------------------------------------------------------------
+struct Sample {
+    TString name;        // base name of the file (also used to make unique histogram names)
+    TString suffix;      // file suffix, e.g. "_oppHF"; file is histos/<name>_dijet_kinematics<suffix>.root
+    TString label;       // legend label
+    Int_t color;
+    Style_t fullMarker;  // used for QT, Minv, y, PHI, <cos>
+    Style_t openMarker;  // used for PT (overlaid on the QT plot)
+    bool    draw;        // false = loaded but not drawn (like the old commented-out beamB)
+    std::map<TString, TH1*> h;
+};
+
+// 1D histograms normalized to unit area (after rebinning by 2)
+const std::vector<TString> kKeys1D     = {"h_QT", "h_PT", "h_Minv", "h_y"};
+// dN/dPHI histogram, normalized (after rebinning by 5)
+const std::vector<TString> kKeysPhi    = {"h_PHI_signed"};
+// 2D histograms, only rebinned in X, then profiled
+const std::vector<TString> kKeys2D     = {"h_cos2PHI_vs_QT", "h_cos4PHI_vs_QT"};
+
+// Suffixes shared by groups of samples
+const TString kSuffixMC   = "_oppHF";
+const TString kSuffixData = "_0n0n_oppHF"; 
+
+// Label for output file
+const TString outname = "data_vs_MC";
+
+// ---------------------------------------------------------------------------
+// Configuration: edit this to add / remove / hide samples
+// ---------------------------------------------------------------------------
+std::vector<Sample> makeSamples()
+{
+    std::vector<Sample> s;
+    //          name                              suffix        legend label      color          full marker          open marker          draw
+    s.push_back({"hiforwardAll_2024rereco",       kSuffixData,  "0n0n Data",      kBlack,        kFullCircle,         kOpenCircle,         true,  {}});
+    s.push_back({"beamA_qcd_pthat10",             kSuffixMC,    "non-diffr.",     cmsViolet,     kFullDiamond,        kOpenDiamond,        true,  {}});
+    s.push_back({"beamA_diffraction_pthat10",     kSuffixMC,    "diffr. (141X)",  cmsBlue,       kFullTriangleUp,     kOpenTriangleUp,     true,  {}});
+    // s.push_back({"beamA_diffraction_pthat10_132X", kSuffixMC, "diffr. (132X)",  cmsRed,        kFullTriangleDown,   kOpenTriangleDown,   true,  {}});
+    s.push_back({"beamA_diffractionSide2_pthat10",kSuffixMC,    "diffr. side 2",  cmsRed,        kFullSquare,         kOpenSquare,         true,  {}});
+    s.push_back({"beamB_diffraction_pthat10",     kSuffixMC,    "BeamB, diffr.",  cmsLightBlue,  kFullTriangleDown,   kOpenTriangleDown,   false, {}});
+    return s;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+void loadSample(Sample &s)
+{
+    TString fname = "histos/" + s.name + "_dijet_kinematics" + s.suffix + ".root";
+    TFile *f = TFile::Open(fname);
+    if (!f || f->IsZombie()) {
+        std::cerr << "ERROR: cannot open " << fname << std::endl;
+        return;
+    }
+    std::cout << s.name << ": Loaded " << f->GetName() << std::endl;
+
+    std::vector<TString> all;
+    for (auto &k : kKeys1D)  all.push_back(k);
+    for (auto &k : kKeysPhi) all.push_back(k);
+    for (auto &k : kKeys2D)  all.push_back(k);
+
+    for (auto &k : all) {
+        TH1 *orig = (TH1*) f->Get(k);
+        if (!orig) { std::cerr << "ERROR: " << k << " missing in " << fname << std::endl; continue; }
+        TH1 *clone = (TH1*) orig->Clone(k + "_" + s.name);
+        clone->SetDirectory(0);   // detach from the file so it can be closed
+        s.h[k] = clone;
+    }
+    f->Close();
+}
+
+void preprocess(Sample &s)
+{
+    for (auto &k : kKeys1D) {
+        TH1 *h = s.h[k];
+        h->Rebin(2);
+        h->Scale(1.0 / h->Integral(), "width");
+    }
+    for (auto &k : kKeysPhi) {
+        TH1 *h = s.h[k];
+        h->Rebin(5);
+        h->Scale(1.0 / h->Integral(), "width");
+    }
+    // cos2PHI, cos4PHI: do not normalize, take profile
+    for (auto &k : kKeys2D) {
+        TH2 *h2 = (TH2*) s.h[k];
+        h2->RebinX(5);
+        TProfile *p = h2->ProfileX();
+        s.h["p_" + k] = p;   // e.g. "p_h_cos2PHI_vs_QT"
+    }
+}
+
+void style(Sample &s, TH1 *h, bool open = false)
+{
+    h->SetLineColor(s.color);
+    h->SetMarkerColor(s.color);
+    h->SetMarkerStyle(open ? s.openMarker : s.fullMarker);
+}
+
+// Overlay histogram `key` of every drawn sample.
+// If !same, the first drawn histogram acts as the frame and gets axis titles / ranges.
+// Pass xmin >= xmax or ymin >= ymax to skip setting that range.
+void overlay(std::vector<Sample> &S, const TString &key, bool same,
+             const TString &xTitle, const TString &yTitle,
+             double xmin = 0, double xmax = 0, double ymin = 0, double ymax = 0,
+             bool open = false)
+{
+    bool first = !same;
+    for (auto &s : S) {
+        if (!s.draw) continue;
+        TH1 *h = s.h[key];
+        style(s, h, open);
+        if (first) {
+            h->GetXaxis()->SetTitle(xTitle);
+            h->GetYaxis()->SetTitle(yTitle);
+            if (xmax > xmin) h->GetXaxis()->SetRangeUser(xmin, xmax);
+            if (ymax > ymin) h->GetYaxis()->SetRangeUser(ymin, ymax);
+            h->Draw();
+            first = false;
+        } else {
+            h->Draw("same");
+        }
+    }
+}
+
+// Single-column legend with one entry per drawn sample
+TLegend *makeLegend(std::vector<Sample> &S, const TString &key, bool open = false,
+                    double x1 = 0.2, double x2 = 0.8, double ytop = 0.85)
+{
+    int n = 0;
+    for (auto &s : S) if (s.draw) n++;
+    TLegend *leg = new TLegend(x1, ytop - 0.05 * n, x2, ytop);
+    leg->SetBorderSize(0);
+    leg->SetFillStyle(0);
+    for (auto &s : S) if (s.draw) leg->AddEntry(s.h[key], s.label, "pl");
+    return leg;
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
 void draw_dijet_kinematics()
 {
     gStyle->SetPalette(kViridis);
@@ -7,203 +151,63 @@ void draw_dijet_kinematics()
     gStyle->SetLabelSize(28, "XYZ");
     gStyle->SetLegendTextSize(28);
 
-    TString sample = "beamA_qcd_pthat10";
-    // TString sample = "hiforwardAll_2024rereco";
+    std::vector<Sample> S = makeSamples();
+    for (auto &s : S) { loadSample(s); preprocess(s); }
 
-    // TString suffix = "";
-    // TString suffix = "_oppHF_oppEC2_trkLim2p5_ptgr0p2_chOnly_jetID_jetVM_noAbsY";
-    TString suffix = "_oppHF_eta1p0";
-
-    TFile *f = new TFile("histos/" + sample + "_dijet_kinematics" + suffix + ".root");
-    TH1F *h_QT = (TH1F*)f->Get("h_QT");
-    TH1F *h_PT = (TH1F*)f->Get("h_PT");
-    TH1F *h_Minv = (TH1F*)f->Get("h_Minv");
-    TH1F *h_y = (TH1F*)f->Get("h_y");
-    TH1F *h_PHI = (TH1F*)f->Get("h_PHI");
-    TH1F *h_PHI_signed = (TH1F*)f->Get("h_PHI_signed");
-    TH2F *h_cos2PHI_vs_QT = (TH2F*)f->Get("h_cos2PHI_vs_QT");
-    TH3F *h_cos2PHI_vs_QT_vs_y = (TH3F*)f->Get("h_cos2PHI_vs_QT_vs_y");
-
-    // Preprocess
-    for (auto h : { h_QT, h_PT, h_Minv, h_y }) {
-        h->Rebin(2);
-    }
-
-    for (auto h : { h_PHI, h_PHI_signed }) {
-        h->RebinX(5);
-    }
-
-    for (auto h : { h_cos2PHI_vs_QT }) {
-        h->RebinX(5);
-        h->RebinY(2);
-    }
-
-    for (auto h : { h_cos2PHI_vs_QT_vs_y }) {
-        h->RebinX(5); 
-        h->RebinY(5); 
-        h->RebinZ(5);
-    }
-
-    // QT + PT, Minv, y
+    // Reference sample used for legends (first drawn sample's histogram handles are per-sample)
+    // ------------------------------------------------------------------
+    // Canvas 1: QT + PT, Minv, y
+    // ------------------------------------------------------------------
     TCanvas *c_kinematics = new TCanvas("c_kinematics", "c_kinematics", 2400, 800);
-    c_kinematics->Divide(3,1);
+    c_kinematics->Divide(3, 1);
 
     c_kinematics->cd(1);
-    h_QT->SetLineColor(cmsBlue);
-    h_QT->SetMarkerColor(cmsBlue);
-    h_QT->GetXaxis()->SetTitle("QT or PT (GeV)");
-    h_QT->GetYaxis()->SetTitle("N_{events}");
-    double ymax = std::max(h_QT->GetMaximum(), h_PT->GetMaximum());
-    h_QT->SetMaximum(1.2 * ymax);
-    h_QT->Draw();
-    h_PT->SetLineColor(cmsRed);
-    h_PT->SetMarkerColor(cmsRed);
-    h_PT->Draw("same");
-    TLegend *leg_kin = new TLegend(0.6, 0.7, 0.8, 0.8);
-    leg_kin->SetBorderSize(0);
-    leg_kin->AddEntry(h_QT, "QT", "l");
-    leg_kin->AddEntry(h_PT, "PT", "l");
-    leg_kin->Draw();
+    overlay(S, "h_QT", false, "QT or PT (GeV)", "Normalized entries", 0., 60., 0., 0.18);
+    overlay(S, "h_PT", true,  "", "", 0, 0, 0, 0, /*open=*/true);
+
+    {
+        int n = 0;
+        for (auto &s : S) if (s.draw) n++;
+        TLegend *legend = new TLegend(0.2, 0.85 - 0.05 * (n + 1), 0.8, 0.85);
+        legend->SetBorderSize(0);
+        legend->SetNColumns(2);
+        legend->AddEntry(new TH1F(), "QT", "");
+        legend->AddEntry(new TH1F(), "PT", "");
+        for (auto &s : S) {
+            if (!s.draw) continue;
+            legend->AddEntry(s.h["h_QT"], s.label, "pl");
+            legend->AddEntry(s.h["h_PT"], s.label, "pl");
+        }
+        legend->Draw();
+    }
 
     c_kinematics->cd(2);
-    h_Minv->SetLineColor(cmsBlue);
-    h_Minv->SetMarkerColor(cmsBlue);
-    h_Minv->GetXaxis()->SetTitle("Dijet M_{inv} (GeV)");
-    h_Minv->GetYaxis()->SetTitle("N_{events}");
-    h_Minv->Draw();
+    overlay(S, "h_Minv", false, "Dijet M_{inv} (GeV)", "Normalized entries", 40., 140., 0., 0.06);
+    makeLegend(S, "h_Minv")->Draw();
 
     c_kinematics->cd(3);
-    h_y->SetLineColor(cmsBlue);
-    h_y->SetMarkerColor(cmsBlue);
-    h_y->GetXaxis()->SetTitle("Dijet rapidity");
-    h_y->GetYaxis()->SetTitle("N_{events}");
-    h_y->Draw();
+    overlay(S, "h_y", false, "Dijet rapidity", "Normalized entries", -3., 3., 0., 1.);
+    makeLegend(S, "h_y")->Draw();
 
-    c_kinematics->Print("plots/dijet_kinematics/" + sample + "_dijet_kinematics.pdf");
-    // c_kinematics->Print("plots/dijet_kinematics/" + sample + "_dijet_kinematics.png");
+    c_kinematics->Print("plots/dijet_kinematics/"+ outname + "_dijet_kinematics.pdf");
 
-    // dN/dPHI vs PHI, <cos(2PHI)> vs QT
+    // ------------------------------------------------------------------
+    // Canvas 2: dN/dPHI, <cos(2PHI)> vs QT, <cos(4PHI)> vs QT
+    // ------------------------------------------------------------------
     TCanvas *c_observables = new TCanvas("c_observables", "c_observables", 2400, 800);
-    c_observables->Divide(3,1);
+    c_observables->Divide(3, 1);
 
     c_observables->cd(1);
-    h_PHI_signed->Scale(1.0 / h_PHI_signed->Integral(), "width"); 
-    h_PHI_signed->SetLineColor(cmsBlue);
-    h_PHI_signed->SetMarkerColor(cmsBlue);
-    h_PHI_signed->GetXaxis()->SetTitle("#Phi (radians)");
-    h_PHI_signed->GetYaxis()->SetTitle("1/N_{events}dN/d#Phi");
-    h_PHI_signed->Draw();
-
-    // c_observables->cd(2);
-    // h_cos2PHI_vs_QT->GetXaxis()->SetTitle("QT (GeV)");
-    // h_cos2PHI_vs_QT->GetYaxis()->SetTitle("cos(2#Phi)");
-    // h_cos2PHI_vs_QT->Draw("COLZ");
+    overlay(S, "h_PHI_signed", false, "#Phi (radians)", "1/N_{events}dN/d#Phi", 0, 0, 0., 0.5);
+    makeLegend(S, "h_PHI_signed")->Draw();
 
     c_observables->cd(2);
-
-    std::vector<int> markers = {kFullTriangleUp, kFullTriangleDown, kFullSquare, kFullCross};
-
-    h_cos2PHI_vs_QT_vs_y->GetXaxis()->SetRange();
-    h_cos2PHI_vs_QT_vs_y->GetYaxis()->SetRange();
-    h_cos2PHI_vs_QT_vs_y->GetZaxis()->SetRange();
-
-    TProfile *p_cos2PHI_vs_QT = h_cos2PHI_vs_QT->ProfileX();
-    p_cos2PHI_vs_QT->SetLineColor(kBlack);
-    p_cos2PHI_vs_QT->SetMarkerColor(kBlack);
-    p_cos2PHI_vs_QT->GetXaxis()->SetTitle("QT (GeV)");
-    p_cos2PHI_vs_QT->GetYaxis()->SetTitle("<cos(2#Phi)>");
-    p_cos2PHI_vs_QT->GetXaxis()->SetRangeUser(0, 40);
-    p_cos2PHI_vs_QT->GetYaxis()->SetRangeUser(-0.5, 2);
-    p_cos2PHI_vs_QT->SetLineWidth(2);
-    p_cos2PHI_vs_QT->Draw("same");
-
-    TLegend *leg_observables_y = new TLegend(0.2, 0.65, 0.8, 0.85);
-    leg_observables_y->SetBorderSize(0);
-    leg_observables_y->SetNColumns(2);
-    // std::vector<double> y_bins = {-1., 0., 1., 2., 2.5};
-    std::vector<double> y_bins = {-1., -0.5, 0., 0.5, 1.};
-    for (int i = 0; i < y_bins.size() - 1; ++i) {
-        // if (i>0) break;
-        Int_t color = cms_palette[i];
-        // if (i<2) continue;
-
-        double y_min = y_bins[i];
-        double y_max = y_bins[i + 1];
-        h_cos2PHI_vs_QT_vs_y->GetYaxis()->SetRange(h_cos2PHI_vs_QT_vs_y->GetYaxis()->FindBin(y_min), h_cos2PHI_vs_QT_vs_y->GetYaxis()->FindBin(y_max)-1);
-        TH2D *h_cos2PHI_vs_QT_in_y_bin = (TH2D*) h_cos2PHI_vs_QT_vs_y->Project3D(Form("h_cos2PHI_vs_QT_in_y_bin_%d_zx", i));
-        if (h_cos2PHI_vs_QT_in_y_bin->GetEntries() < 50) continue;
-        TProfile *p_cos2PHI_vs_QT_in_y_bin = h_cos2PHI_vs_QT_in_y_bin->ProfileX(Form("p_cos2PHI_vs_QT_in_y_bin_%d", i));
-        p_cos2PHI_vs_QT_in_y_bin->SetFillColorAlpha(color, 0.1);
-        p_cos2PHI_vs_QT_in_y_bin->SetFillStyle(1001);
-        p_cos2PHI_vs_QT_in_y_bin->SetMarkerColor(color);
-        p_cos2PHI_vs_QT_in_y_bin->SetLineColor(color);
-        p_cos2PHI_vs_QT_in_y_bin->SetMarkerStyle(1);
-        auto tmp = (TProfile*) p_cos2PHI_vs_QT_in_y_bin->Clone(TString(p_cos2PHI_vs_QT_in_y_bin->GetName())+"_clone");
-        tmp->SetFillStyle(0);
-
-        leg_observables_y->AddEntry(p_cos2PHI_vs_QT_in_y_bin, Form("%.1f < y < %.1f", y_min, y_max), "l");
-        p_cos2PHI_vs_QT_in_y_bin->Draw("same e4");
-        tmp->Draw("same c hist");
-
-        h_cos2PHI_vs_QT_vs_y->GetYaxis()->SetRange(); // reset
-    }
-
-    p_cos2PHI_vs_QT->Draw("same");
-    leg_observables_y->AddEntry(p_cos2PHI_vs_QT, "-1.0 < y < 2.5", "pl");
-    leg_observables_y->Draw();
+    overlay(S, "p_h_cos2PHI_vs_QT", false, "QT (GeV)", "<cos(2#Phi)>", 0., 40., -0.5, 1.5);
+    makeLegend(S, "p_h_cos2PHI_vs_QT")->Draw();
 
     c_observables->cd(3);
+    overlay(S, "p_h_cos4PHI_vs_QT", false, "QT (GeV)", "<cos(4#Phi)>", 0., 40., -0.5, 1.5);
+    makeLegend(S, "p_h_cos4PHI_vs_QT")->Draw();
 
-    h_cos2PHI_vs_QT_vs_y->GetXaxis()->SetRange();
-    h_cos2PHI_vs_QT_vs_y->GetYaxis()->SetRange();
-    h_cos2PHI_vs_QT_vs_y->GetZaxis()->SetRange();
-
-    TH2D *h_cos2PHI_vs_y = (TH2D*) h_cos2PHI_vs_QT_vs_y->Project3D("h_cos2PHI_vs_y_zy");
-    TProfile *p_cos2PHI_vs_y = h_cos2PHI_vs_y->ProfileX("p_cos2PHI_vs_y");
-    p_cos2PHI_vs_y->SetLineColor(kBlack);
-    p_cos2PHI_vs_y->SetMarkerColor(kBlack);
-    p_cos2PHI_vs_y->GetXaxis()->SetTitle("Dijet y");
-    p_cos2PHI_vs_y->GetYaxis()->SetTitle("<cos(2#Phi)>");
-    p_cos2PHI_vs_y->GetXaxis()->SetRangeUser(-1, 1);
-    p_cos2PHI_vs_y->GetYaxis()->SetRangeUser(-0.5, 2);
-    p_cos2PHI_vs_y->SetLineWidth(2);
-    p_cos2PHI_vs_y->Draw("same");
-
-    TLegend *leg_observables_qt = new TLegend(0.2, 0.65, 0.8, 0.85);
-    leg_observables_qt->SetBorderSize(0);
-    leg_observables_qt->SetNColumns(2);
-    // std::vector<double> qt_bins = {0, 5, 10, 15, 20, 30, 40};
-    std::vector<double> qt_bins = {0, 10, 20, 30, 40};
-    for (int i = 0; i < qt_bins.size() - 1; ++i) {
-        // if (i>0) break;
-        Int_t color = cms_palette[i];
-
-        double qt_min = qt_bins[i];
-        double qt_max = qt_bins[i + 1];
-        h_cos2PHI_vs_QT_vs_y->GetXaxis()->SetRange(h_cos2PHI_vs_QT_vs_y->GetXaxis()->FindBin(qt_min), h_cos2PHI_vs_QT_vs_y->GetXaxis()->FindBin(qt_max)-1);
-        TH2D *h_cos2PHI_vs_y_in_QT_bin = (TH2D*) h_cos2PHI_vs_QT_vs_y->Project3D(Form("h_cos2PHI_vs_y_in_QT_bin_%d_zy", i));
-        TProfile *p_cos2PHI_vs_y_in_QT_bin = h_cos2PHI_vs_y_in_QT_bin->ProfileX(Form("p_cos2PHI_vs_y_in_QT_bin_%d", i));
-        p_cos2PHI_vs_y_in_QT_bin->SetFillColorAlpha(color, 0.1);
-        p_cos2PHI_vs_y_in_QT_bin->SetFillStyle(1001);
-        p_cos2PHI_vs_y_in_QT_bin->SetMarkerColor(color);
-        p_cos2PHI_vs_y_in_QT_bin->SetLineColor(color);
-        p_cos2PHI_vs_y_in_QT_bin->SetMarkerStyle(1);
-        auto tmp = (TProfile*) p_cos2PHI_vs_y_in_QT_bin->Clone(TString(p_cos2PHI_vs_y_in_QT_bin->GetName())+"_clone");
-        tmp->SetFillStyle(0);
-        // p_cos2PHI_vs_y_in_QT_bin->RebinX(2);
-        leg_observables_qt->AddEntry(p_cos2PHI_vs_y_in_QT_bin, Form("%.0f < QT < %.0f", qt_min, qt_max), "l");
-
-        p_cos2PHI_vs_y_in_QT_bin->Draw("same e4");
-        tmp->Draw("same c hist");
-
-        h_cos2PHI_vs_QT_vs_y->GetXaxis()->SetRange(); // reset
-    }
-    leg_observables_qt->AddEntry(p_cos2PHI_vs_y, "0 < QT < 30 GeV", "pl");
-    p_cos2PHI_vs_y->Draw("same");
-    leg_observables_qt->Draw();
-
-    c_observables->Print("plots/dijet_kinematics/" + sample + "_dijet_observables.pdf");
-    // c_observables->Print("plots/dijet_kinematics/" + sample + "_dijet_observables.png");
-
-
+    c_observables->Print("plots/dijet_kinematics/"+ outname + "_dijet_observables.pdf");
 }
