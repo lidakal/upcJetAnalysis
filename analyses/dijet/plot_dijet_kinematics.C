@@ -8,7 +8,7 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
     std::cout << "Input file: " << fin << std::endl;
     std::cout << "Output file: " << fout << std::endl;
 
-    tree t;
+    tree t("ak4PFJetAnalyzer/t");
     if (fin != "") {
         t.Add(fin);
     } else {
@@ -16,7 +16,8 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
         // t.Add("/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_v2/260908_062207/0000/HiForestMiniAOD_1*.root");
         // t.Add("/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamB_Pthat10_5p36TeV/crab_GNucleus-Diffraction-PhotonBeamB_Pthat10_5p36TeV-forest_v2/260813_082421/0000/HiForestMiniAOD_1*.root");
         // t.Add("/u/user/lidakal/SE_UserHome/HIForward0/crab_HiForward0_HIRun2025A-PromptReco-v1_ZDCjson/261026_055856/0006/HiForestMiniAOD_*.root");
-        t.Add("/u/user/lidakal/SE_UserHome/gmgm2qqbar_pthat10_5p36TeV_v2/crab_gmgm2qqbar_pthat10_5p36TeV-FOREST/261114_063954/0000/HiForestMiniAOD_1*.root");
+        // t.Add("/u/user/lidakal/SE_UserHome/gmgm2qqbar_pthat10_5p36TeV_v2/crab_gmgm2qqbar_pthat10_5p36TeV-FOREST/261114_063954/0000/HiForestMiniAOD_1*.root");
+        t.Add("/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-FOREST-132X/261116_082739/0000/HiForestMiniAOD_1*.root");
     }
     t.Init();
 
@@ -46,7 +47,7 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
     TH3F *h_cos2PHI_vs_QT_vs_y = new TH3F("h_cos2PHI_vs_QT_vs_y", "x=qt, y=dijet rapidity, z=cos(2*PHI)", nQT_bins, QT_bins, neta_bins, eta_bins, ncos2PHI_bins, cos2PHI_bins);
     TH3F *h_cos2PHI_vs_QT_vs_x1 = new TH3F("h_cos2PHI_vs_QT_vs_x1", "x=qt, y=xBj(with -|yjj|), z=cos(2*PHI)", nQT_bins, QT_bins, nx_bins, x_bins, ncos2PHI_bins, cos2PHI_bins);
     TH3F *h_cos2PHI_vs_QT_vs_x2 = new TH3F("h_cos2PHI_vs_QT_vs_x2", "x=qt, y=xBj(with +|yjj|), z=cos(2*PHI)", nQT_bins, QT_bins, nx_bins, x_bins, ncos2PHI_bins, cos2PHI_bins);
-    TH3F *h_cos2PHI_rvs_Minv_vs_y = new TH3F("h_cos2PHI_vs_Minv_vs_y", "x=dijet invariant mass, y=dijet rapidity, z=cos(2*PHI)", nMinv_bins, Minv_bins, neta_bins, eta_bins, ncos2PHI_bins, cos2PHI_bins);
+    TH3F *h_cos2PHI_vs_Minv_vs_y = new TH3F("h_cos2PHI_vs_Minv_vs_y", "x=dijet invariant mass, y=dijet rapidity, z=cos(2*PHI)", nMinv_bins, Minv_bins, neta_bins, eta_bins, ncos2PHI_bins, cos2PHI_bins);
     TH1F *h_Minv_after_cuts = new TH1F("h_Minv_after_cuts", "dijet invariant mass after all cuts", nMinv_bins, Minv_bins);
 
     TH2F *h_cos4PHI_vs_QT = new TH2F("h_cos4PHI_vs_QT", "cos(4*PHI) vs QT", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins);
