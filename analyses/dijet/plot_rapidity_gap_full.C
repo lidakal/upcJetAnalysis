@@ -20,27 +20,57 @@
 //
 // ----------------------- //
 
-// Noise thresholds [GeV]
-const double Ethr_HFp  = 9.5;
-const double Ethr_HFm  = 9.;
-const double Ethr_EC2p = 3.5;
-const double Ethr_EC2m = 3.5;
-const double Ethr_EC1p = 2.;   
-const double Ethr_EC1m = 1.5;   
-const double Ethr_BBp  = 3.;   
-const double Ethr_BBm  = 3.;   
+void loadEThresholds(TH1F *&h, TH1F *&h_n, TH1F *&h_c, TString sample="hiemptybx_2024rereco", TString suffix="_noFilter")
+{
+    TString fname = "histos/"+sample+suffix+"_Eth.root";
+    TFile *f = TFile::Open(fname);
+    if (!f || f->IsZombie()) {
+        std::cerr << "ERROR: cannot open " << fname << std::endl;
+        return;
+    }
+    std::cout << "Loaded " << fname << std::endl;
+
+    TString hname1 = "h_Eth";
+    TH1F *tmp1 = (TH1F *) f->Get(hname1);
+    if (!tmp1) {
+        std::cerr << "ERROR: " << hname1 << " missing in " << fname << std::endl;
+        f->Close();
+        return;
+    }
+
+    TString hname2 = "h_c_Eth";
+    TH1F *tmp2 = (TH1F *) f->Get(hname2);
+    if (!tmp2) {
+        std::cerr << "ERROR: " << hname2 << " missing in " << fname << std::endl;
+        f->Close();
+        return;
+    }
+
+    TString hname3 = "h_n_Eth";
+    TH1F *tmp3 = (TH1F *) f->Get(hname3);
+
+    if (!tmp3) {
+        std::cerr << "ERROR: " << hname3 << " missing in " << fname << std::endl;
+        f->Close();
+        return;
+    }
+
+    h = (TH1F *) tmp1->Clone(hname1+"_clone");
+    h_c = (TH1F *) tmp2->Clone(hname2+"_clone_c");
+    h_n = (TH1F *) tmp3->Clone(hname3+"_clone_n");
+
+    h->SetDirectory(0); // detach from the file so it can be closed
+    h_n->SetDirectory(0); // detach from the file so it can be closed
+    h_c->SetDirectory(0); // detach from the file so it can be closed
+    f->Close();
+} 
 
 // Noise threshold on the PF candidate energy as a function of (signed) eta.
-double pfEThreshold(double eta)
+double pfEThreshold(TH1F *h, double eta)
 {
-    if (eta >= 3.0)  return Ethr_HFp;    // HF+  [3.0, 5.0]
-    if (eta >= 2.5)  return Ethr_EC2p;   // EC2+ [2.5, 3.0)
-    if (eta >= 1.3)  return Ethr_EC1p;   // EC1+ [1.3, 2.5)
-    if (eta >= 0.0)  return Ethr_BBp;    // BB+  [0.0, 1.3)
-    if (eta >= -1.3) return Ethr_BBm;    // BB-  [-1.3, 0.0)
-    if (eta >= -2.5) return Ethr_EC1m;   // EC1- [-2.5, -1.3)
-    if (eta >= -3.0) return Ethr_EC2m;   // EC2- [-3.0, -2.5)
-    return Ethr_HFm;                     // HF-  [-5.0, -3.0)
+    int ibin = h->GetXaxis()->FindBin(eta);
+    double Eth = h->GetBinContent(ibin);
+    return Eth;
 }
 
 void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
@@ -53,13 +83,16 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
         t.Add(fin);
     } else {
         // fin = "/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_v2/260908_062207/0000/HiForestMiniAOD_1*.root";
-        // fin = "/u/user/lidakal/SE_UserHome/gmgm2qqbar_pthat10_5p36TeV_v2/crab_gmgm2qqbar_pthat10_5p36TeV-FOREST/261114_063954/0000/HiForestMiniAOD_1*.root";
-        fin = "/u/user/lidakal/SE_UserHome/HIEmptyBX/crab_HiEmptyBX_HIRun2023A-16Jan2024-v1_ZDCjson_v2/260710_034030/0000/HiForestMiniAOD_*.root";
+        // fin = "/u/user/lidakal/SE_UserHome/gmgm2qqbar_pthat10_5p36TeV_v2/crab_gmgm2qqbar_pthat10_5p36TeV-FOREST/261114_063954/0000/HiForestMiniAOD_*.root";
+        fin = "/u/user/lidakal/SE_UserHome/HIEmptyBX/crab_HiEmptyBX_HIRun2023A-16Jan2024-v1_ZDCjson_v2/260710_034030/0000/HiForestMiniAOD_1*.root";
         t.Add(fin);
     }
     t.Init();
 
-    // -------------- PF DISTRIBUTION HISTOGRAMS
+    TH1F *h_a_Eth=nullptr, *h_n_Eth=nullptr, *h_c_Eth=nullptr;
+    loadEThresholds(h_a_Eth, h_n_Eth, h_c_Eth);
+
+    // -------------- INCLUSIVE PF DISTRIBUTION HISTOGRAMS
 
     // x = pf eta, y = pf phi, z = pf E
     TH3F *h_pf_E = new TH3F("h_pf_E",
@@ -72,12 +105,66 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
         neta_bins_s, eta_bins_s, nphi_bins, phi_bins, npt_bins, pt_bins);
 
     // x = pf eta, y = pf phi, z = pf E, E>Ethr per region
-    TH3F *h_pf_E_thr = new TH3F("h_pf_E_thr",
+    TH3F *h_pf_E_Ethr = new TH3F("h_pf_E_Ethr",
         "x=eta, y=phi, z=E",
         neta_bins_s, eta_bins_s, nphi_bins, phi_bins, nE_bins, E_bins);
 
     // x = pf eta, y = pf phi, z = pf pt, E>Ethr per region
-    TH3F *h_pf_pt_thr = new TH3F("h_pf_pt_thr",
+    TH3F *h_pf_pt_Ethr = new TH3F("h_pf_pt_Ethr",
+        "x=eta, y=phi, z=pt",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, npt_bins, pt_bins);
+
+    // -------------- NEUTRAL PF DISTRIBUTION HISTOGRAMS
+
+    // x = pf eta, y = pf phi, z = pf E
+    TH3F *h_npf_E = new TH3F("h_npf_E",
+        "x=eta, y=phi, z=E",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, nE_bins, E_bins);
+
+    // x = pf eta, y = pf phi, z = pf pt
+    TH3F *h_npf_pt = new TH3F("h_npf_pt",
+        "x=eta, y=phi, z=pt",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, npt_bins, pt_bins);
+
+    // x = pf eta, y = pf phi, z = pf E, E>Ethr per region
+    TH3F *h_npf_E_Ethr = new TH3F("h_npf_E_Ethr",
+        "x=eta, y=phi, z=E",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, nE_bins, E_bins);
+
+    // x = pf eta, y = pf phi, z = pf pt, E>Ethr per region
+    TH3F *h_npf_pt_Ethr = new TH3F("h_npf_pt_Ethr",
+        "x=eta, y=phi, z=pt",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, npt_bins, pt_bins);
+
+    // -------------- CHARGED PF DISTRIBUTION HISTOGRAMS
+
+    // x = pf eta, y = pf phi, z = pf E
+    TH3F *h_cpf_E = new TH3F("h_cpf_E",
+        "x=eta, y=phi, z=E",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, nE_bins, E_bins);
+
+    // x = pf eta, y = pf phi, z = pf pt
+    TH3F *h_cpf_pt = new TH3F("h_cpf_pt",
+        "x=eta, y=phi, z=pt",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, npt_bins, pt_bins);
+
+    // x = pf eta, y = pf phi, z = pf E, E>Ethr per region
+    TH3F *h_cpf_E_Ethr = new TH3F("h_cpf_E_Ethr",
+        "x=eta, y=phi, z=E",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, nE_bins, E_bins);
+
+    // x = pf eta, y = pf phi, z = pf pt, E>Ethr per region
+    TH3F *h_cpf_pt_Ethr = new TH3F("h_cpf_pt_Ethr",
+        "x=eta, y=phi, z=pt",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, npt_bins, pt_bins);
+
+    // x = pf eta, y = pf phi, z = pf E, pT>pTthr per region
+    TH3F *h_cpf_E_pTthr = new TH3F("h_cpf_E_pTthr",
+        "x=eta, y=phi, z=E",
+        neta_bins_s, eta_bins_s, nphi_bins, phi_bins, nE_bins, E_bins);
+
+    // x = pf eta, y = pf phi, z = pf pt, pT>pTthr per region
+    TH3F *h_cpf_pt_pTthr = new TH3F("h_cpf_pt_pTthr",
         "x=eta, y=phi, z=pt",
         neta_bins_s, eta_bins_s, nphi_bins, phi_bins, npt_bins, pt_bins);
 
@@ -85,6 +172,14 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
 
     // x = pf eta, y = pf phi, z = Emax (one entry per event)
     TH2F *h_pf_Emax = new TH2F("h_pf_Emax",
+        "x=eta, y=Emax",
+        neta_bins_pf, eta_bins_pf, nE_bins, E_bins);
+
+    TH2F *h_npf_Emax = new TH2F("h_npf_Emax",
+        "x=eta, y=Emax",
+        neta_bins_pf, eta_bins_pf, nE_bins, E_bins);
+
+    TH2F *h_cpf_Emax = new TH2F("h_cpf_Emax",
         "x=eta, y=Emax",
         neta_bins_pf, eta_bins_pf, nE_bins, E_bins);
 
@@ -116,18 +211,26 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
     TLorentzVector jet1, jet2;
     double dijetY;
     for (Long64_t ient=0; ient<t.GetEntries(); ient++) {
-        if (ient % 100000 == 0)
+        if (ient % 1000000 == 0)
             std::cout << "Processing entry " << ient << "/" << t.GetEntries() << std::endl;
 
         t.GetEntry(ient);
 
         // hlt, zdc, dijet, add. activity, rapidity gap selections
-        // if (!t.passFilter(ient, true, true, true, true, false)) continue;
+        // if (!t.passFilter(ient, true, true, false, false, false)) continue;
         if (!(t.HLT_HIL1NotBptxOR==1)) continue; // EBX events
         double weight = t.weight;
 
-        // per-event pf E histogram for Emax calculation
+        // per-event pf E histograms for Emax calculation
         TH2F *h_pf_E_ient = new TH2F(Form("h_pf_E_%lld", ient),
+        "x=eta, y=E",
+        neta_bins_pf, eta_bins_pf, nE_bins, E_bins);
+
+        TH2F *h_npf_E_ient = new TH2F(Form("h_npf_E_%lld", ient),
+        "x=eta, y=E",
+        neta_bins_pf, eta_bins_pf, nE_bins, E_bins);
+
+        TH2F *h_cpf_E_ient = new TH2F(Form("h_cpf_E_%lld", ient),
         "x=eta, y=E",
         neta_bins_pf, eta_bins_pf, nE_bins, E_bins);
 
@@ -142,17 +245,46 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
             double pfphi = t.pfPhi->at(i);
             double pfe   = t.pfE->at(i);
             double pfpt  = t.pfPt->at(i);
+            int    pfid =  t.pfId->at(i);
+            bool   pfch   = t.pfIsCharged(pfid);
+
+            TH1F *h_Eth = h_a_Eth; 
 
             h_pf_E->Fill(pfeta, pfphi, pfe, weight);
             h_pf_pt->Fill(pfeta, pfphi, pfpt, weight);
-
             h_pf_E_ient->Fill(pfeta, pfe); // don't need the weight, all from the same event
 
-            // noise cut (region-dependent, signed eta)
-            if (pfe < pfEThreshold(pfeta)) continue;
+            if (pfch) {
+                h_cpf_E->Fill(pfeta, pfphi, pfe, weight);
+                h_cpf_pt->Fill(pfeta, pfphi, pfpt, weight);
+                h_cpf_E_ient->Fill(pfeta, pfe); // don't need the weight, all from the same event
+                h_Eth = h_c_Eth;
+            } else {
+                h_npf_E->Fill(pfeta, pfphi, pfe, weight);
+                h_npf_pt->Fill(pfeta, pfphi, pfpt, weight);
+                h_npf_E_ient->Fill(pfeta, pfe); // don't need the weight, all from the same event
+                h_Eth = h_n_Eth;
+            }  
 
-            h_pf_E_thr->Fill(pfeta, pfphi, pfe, weight);
-            h_pf_pt_thr->Fill(pfeta, pfphi, pfpt, weight);
+            // pt cut (charge-particle only)
+            if (pfch && (pfpt > 0.2)) {
+                h_cpf_E_pTthr->Fill(pfeta, pfphi, pfe, weight);
+                h_cpf_pt_pTthr->Fill(pfeta, pfphi, pfpt, weight);                
+            }
+
+            // noise cut (region-dependent, signed eta)
+            if (pfe < pfEThreshold(h_Eth, pfeta)) continue;
+
+            h_pf_E_Ethr->Fill(pfeta, pfphi, pfe, weight);
+            h_pf_pt_Ethr->Fill(pfeta, pfphi, pfpt, weight);
+
+            if (pfch) {
+                h_cpf_E_Ethr->Fill(pfeta, pfphi, pfe, weight);
+                h_cpf_pt_Ethr->Fill(pfeta, pfphi, pfpt, weight);
+            } else {
+                h_npf_E_Ethr->Fill(pfeta, pfphi, pfe, weight);
+                h_npf_pt_Ethr->Fill(pfeta, pfphi, pfpt, weight);
+            }
 
             // right: keep top two largest eta
             if (imax_right < 0 || pfeta > t.pfEta->at(imax_right)) {
@@ -174,14 +306,24 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
         // Find Emax in each region
         for (int ibin_eta=1; ibin_eta<=h_pf_E_ient->GetNbinsX(); ibin_eta++) {
             double eta = h_pf_E_ient->GetXaxis()->GetBinCenter(ibin_eta);
-            double E = 0.;
+            double E_a = -1., E_n = -1., E_c = -1.;
             for (int ibin_E=1; ibin_E<=h_pf_E_ient->GetNbinsY(); ibin_E++) {
                 if (h_pf_E_ient->GetBinContent(ibin_eta, ibin_E) > 0) 
-                    E = h_pf_E_ient->GetYaxis()->GetBinCenter(ibin_E);
+                    E_a = h_pf_E_ient->GetYaxis()->GetBinCenter(ibin_E);
+
+                if (h_npf_E_ient->GetBinContent(ibin_eta, ibin_E) > 0) 
+                    E_n = h_npf_E_ient->GetYaxis()->GetBinCenter(ibin_E);
+
+                if (h_cpf_E_ient->GetBinContent(ibin_eta, ibin_E) > 0) 
+                    E_c = h_cpf_E_ient->GetYaxis()->GetBinCenter(ibin_E);
             }
-            h_pf_Emax->Fill(eta, E, weight);
+            h_pf_Emax->Fill(eta, E_a, weight);
+            h_npf_Emax->Fill(eta, E_n, weight);
+            h_cpf_Emax->Fill(eta, E_c, weight);
         }
         delete h_pf_E_ient;
+        delete h_npf_E_ient;
+        delete h_cpf_E_ient;
 
         // dijet rapidity
         if (t.nref>0) {
@@ -224,10 +366,24 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
 
     h_pf_E->Write();
     h_pf_pt->Write();
-    h_pf_E_thr->Write();
-    h_pf_pt_thr->Write();
+    h_pf_E_Ethr->Write();
+    h_pf_pt_Ethr->Write();
+
+    h_npf_E->Write();
+    h_npf_pt->Write();
+    h_npf_E_Ethr->Write();
+    h_npf_pt_Ethr->Write();
+
+    h_cpf_E->Write();
+    h_cpf_pt->Write();
+    h_cpf_E_Ethr->Write();
+    h_cpf_pt_Ethr->Write();
+    h_cpf_E_pTthr->Write();
+    h_cpf_pt_pTthr->Write();
 
     h_pf_Emax->Write();
+    h_npf_Emax->Write();
+    h_cpf_Emax->Write();
 
     h_y_vs_rapgap_rl->Write();
     h_y_vs_rapgap_sl->Write();
@@ -235,3 +391,4 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
     h_y_vs_rapgap2_sl->Write();
     f->Close();
 }
+

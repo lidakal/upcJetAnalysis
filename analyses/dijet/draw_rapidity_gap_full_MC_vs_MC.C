@@ -117,7 +117,7 @@ void draw_gap_comparison_canvas(std::vector<TFile *> &fins,
     // legend: one column per sample; sample name, then gap 1, then gap 2
     // (shifted down when there is an extra cut line of text)
     double legShift = useZCut ? 0.06 : 0.;
-    TLegend *leg = new TLegend(0.2, 0.5-legShift, 0.2+0.15*ns, 0.72-legShift);
+    TLegend *leg = new TLegend(0.2, 0.5-legShift, 0.2+0.1*ns, 0.72-legShift);
     leg->SetNColumns(ns);
     for (int i=0; i<ns; i++) leg->AddEntry(new TH1F(), labels[i], "");
     for (int i=0; i<ns; i++) leg->AddEntry(hx[i], xlab, "pl");
@@ -157,7 +157,7 @@ void draw_gap_comparison_canvas(std::vector<TFile *> &fins,
 // useYRange = false -> integrate over the full dijet y range
 // useYRange = true  -> integrate over yMin < y < yMax
 // detaMin           -> minimum larger gap for the additional _sl canvases
-void draw_rapidity_gap_full_MC_vs_MC(bool useYRange = true, double yMin = -1., double yMax = 1.,
+void draw_rapidity_gap_full_MC_vs_MC(bool useYRange = true, double yMin = 0., double yMax = 0.5,
                                      double detaMin = 2.)
 {
     gStyle->SetOptStat(0);
@@ -201,21 +201,21 @@ void draw_rapidity_gap_full_MC_vs_MC(bool useYRange = true, double yMin = -1., d
     //                            outtag, isData, useYRange, yMin, yMax);
 
     // smaller (<) / larger (>) gap
-    draw_gap_comparison_canvas(fins, samples, labels, colors, markers_x, markers_y,
-                               "h_y_vs_rapgap_sl", "#Delta#eta^{<}", "#Delta#eta^{>}",
-                               outtag, isData, useYRange, yMin, yMax);
+    // draw_gap_comparison_canvas(fins, samples, labels, colors, markers_x, markers_y,
+    //                            "h_y_vs_rapgap_sl", "#Delta#eta^{<}", "#Delta#eta^{>}",
+    //                            outtag, isData, useYRange, yMin, yMax);
 
-    // second candidate smaller (<) / larger (>) gap
-    draw_gap_comparison_canvas(fins, samples, labels, colors, markers_x, markers_y,
-                               "h_y_vs_rapgap2_sl", "#Delta#eta^{<}_{2}", "#Delta#eta^{>}_{2}",
-                               outtag, isData, useYRange, yMin, yMax);
+    // // second candidate smaller (<) / larger (>) gap
+    // draw_gap_comparison_canvas(fins, samples, labels, colors, markers_x, markers_y,
+    //                            "h_y_vs_rapgap2_sl", "#Delta#eta^{<}_{2}", "#Delta#eta^{>}_{2}",
+    //                            outtag, isData, useYRange, yMin, yMax);
 
     // same two, but requiring the larger gap (z axis) >= detaMin before projecting
     draw_gap_comparison_canvas(fins, samples, labels, colors, markers_x, markers_y,
                                "h_y_vs_rapgap_sl", "#Delta#eta^{<}", "#Delta#eta^{>}",
                                outtag, isData, useYRange, yMin, yMax, detaMin);
 
-    draw_gap_comparison_canvas(fins, samples, labels, colors, markers_x, markers_y,
-                               "h_y_vs_rapgap2_sl", "#Delta#eta^{<}_{2}", "#Delta#eta^{>}_{2}",
-                               outtag, isData, useYRange, yMin, yMax, detaMin);
+    // draw_gap_comparison_canvas(fins, samples, labels, colors, markers_x, markers_y,
+    //                            "h_y_vs_rapgap2_sl", "#Delta#eta^{<}_{2}", "#Delta#eta^{>}_{2}",
+    //                            outtag, isData, useYRange, yMin, yMax, detaMin);
 }
