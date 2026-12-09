@@ -337,11 +337,10 @@ void tree::Init() {
     }
 
     // JEC
-    loadJEC("/afs/cern.ch/user/l/lkalipol/private/upc2023/upcJetAnalysis/JEC/txt_files/L2_2023UPC/ParallelMC_L2Relative_AK4PF.txt");
+    loadJEC("../JEC/txt_files/L2_2023UPC/ParallelMC_L2Relative_AK4PF.txt");
 
     // Veto map
-    loadVetoMap("/afs/cern.ch/user/l/lkalipol/private/upc2023/upcJetAnalysis/analyses/common/vetomaps/Summer23BPixPrompt23_RunD_v1.root");
-    // loadVetoMap("/u/user/lidakal/UPC2023/upcJetAnalysis/analyses/common/vetomaps/Summer24Prompt25_RunCDEFG.root");
+    loadVetoMap("vetomaps/Summer23BPixPrompt23_RunD_v1.root");
 }
 Long64_t tree::GetEntries() {
     return t->GetEntries();
