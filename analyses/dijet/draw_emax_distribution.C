@@ -1,10 +1,13 @@
 #include "../../cms_palette.h"
+#include "../common/utils.h"
+
+SetGlobalStyle();
 
 const bool kDrawEmax = true;
 const bool kDrawEth = true;
     
 // const TString my_sample = "beamA_diffraction_pthat10";
-const TString my_sample = "hiemptybx_2024rereco";
+const TString my_sample = "hiemptybx_16Jan2024_wFilters";
 // const TString my_sample = "hiforwardAll_2024rereco";
 
 const TString suffix = "_noFilter";
@@ -28,7 +31,7 @@ void draw_header()
 void drawEmax(TH1F *h_Emax, TH1F *h_Emax_cum, TString title,
               double Eth, double etamin, double etamax)
 {
-    TCanvas *c_Emax = new TCanvas(Form("c_Emax_%.3f_eta_%.3f", etamin, etamax), "", 1200, 600);
+    TCanvas *c_Emax = new TCanvas(Form("c_Emax_%.3f_eta_%.3f_%s", etamin, etamax, title.Data()), "", 1200, 600);
     c_Emax->Divide(2,1);
 
     c_Emax->cd(1)->SetTopMargin(0.1);
@@ -120,6 +123,10 @@ void draw_emax_distribution()
     TH2F *h_pf_Emax = (TH2F*) fin->Get("h_pf_Emax");
     TH2F *h_npf_Emax = (TH2F*) fin->Get("h_npf_Emax");
     TH2F *h_cpf_Emax = (TH2F*) fin->Get("h_cpf_Emax");
+
+    for (auto h : {h_pf_Emax, h_npf_Emax, h_cpf_Emax}) {
+        h->GetYaxis()->SetRange(2, h->GetNbinsY()); // remove bin for no PF
+    }
 
     TH1F *h_Eth = (TH1F *) h_pf_Emax->ProjectionX("h_Eth");
     TH1F *h_n_Eth = (TH1F *) h_npf_Emax->ProjectionX("h_n_Eth");

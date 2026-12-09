@@ -1,4 +1,7 @@
 #include "../../cms_palette.h"
+#include "../common/utils.h"
+
+SetGlobalStyle();
 
 void draw_header() 
 {
@@ -144,8 +147,9 @@ void draw_rapidity_gap_full(bool useYRange = true, double yMin = -1., double yMa
     gStyle->SetTitleSize(28, "XYZ");
 
     // TString sample = "beamA_qcd_pthat10";
-    TString sample = "hiforwardAll_2024rereco";
-    TString suffix = "_noRG_jteta1p0";
+    TString sample = "test_beamA_qcd_v3";
+    // TString sample = "hiforwardAll_2024rereco";
+    TString suffix = "";
     TFile *fin = new TFile("histos/"+sample+"_rapidity_gap_full"+suffix+".root"); // requires plot_rapgap_noise.C
 
     // rightmost (+) / leftmost (-) candidates gap

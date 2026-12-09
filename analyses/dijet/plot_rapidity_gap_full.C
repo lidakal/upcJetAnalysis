@@ -20,7 +20,7 @@
 //
 // ----------------------- //
 
-void loadEThresholds(TH1F *&h, TH1F *&h_n, TH1F *&h_c, TString sample="hiemptybx_2024rereco", TString suffix="_noFilter")
+void loadEThresholds(TH1F *&h, TH1F *&h_n, TH1F *&h_c, TString sample="hiemptybx_16Jan2024", TString suffix="_noFilter")
 {
     TString fname = "histos/"+sample+suffix+"_Eth.root";
     TFile *f = TFile::Open(fname);
@@ -78,13 +78,14 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
     std::cout << "Input file: " << fin << std::endl;
     std::cout << "Output file: " << fout << std::endl;
 
-    tree t("ak0PFJetAnalyzer/t");
+    tree t("ak4PFJetAnalyzer/t");
     if (fin != "") {
         t.Add(fin);
     } else {
-        // fin = "/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_v2/260908_062207/0000/HiForestMiniAOD_1*.root";
-        // fin = "/u/user/lidakal/SE_UserHome/gmgm2qqbar_pthat10_5p36TeV_v2/crab_gmgm2qqbar_pthat10_5p36TeV-FOREST/261114_063954/0000/HiForestMiniAOD_*.root";
-        fin = "/u/user/lidakal/SE_UserHome/HIEmptyBX/crab_HiEmptyBX_HIRun2023A-16Jan2024-v1_ZDCjson_v2/260710_034030/0000/HiForestMiniAOD_1*.root";
+        // fin = "/eos/user/l/lkalipol/HIEmptyBX/crab_HIEmptyBX_HIRun2023A-16Jan2024-v1_ZDCjson_noFilters-forest_byLS_v2/261202_080220/0000/HiForestMiniAOD_1*.root";
+        // fin = "/eos/user/l/lkalipol/GNucleus-QCD_Pthat10_5p36TeV_pythia8/crab_GNucleus-QCD_Pthat10-forest/261202_081306/0000/HiForestMiniAOD_1.root";
+        // fin = "/eos/user/l/lkalipol/HIEmptyBX/crab_HIEmptyBX_HIRun2023A_14Feb2025_v1_ZDCjson_noFilters-forest_byLS_v2/261204_051537/0000/HiForestMiniAOD_1*.root";
+        fin = "root://cluster142.knu.ac.kr//store/user/lkalipol//GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-FOREST-132X/261116_082739/0000/HiForestMiniAOD_*.root";
         t.Add(fin);
     }
     t.Init();
@@ -217,8 +218,8 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
         t.GetEntry(ient);
 
         // hlt, zdc, dijet, add. activity, rapidity gap selections
-        // if (!t.passFilter(ient, true, true, false, false, false)) continue;
-        if (!(t.HLT_HIL1NotBptxOR==1)) continue; // EBX events
+        if (!t.passFilter(ient, true, true, false, false, false)) continue;
+        // if (!(t.HLT_HIL1NotBptxOR==1)) continue; // EBX events
         double weight = t.weight;
 
         // per-event pf E histograms for Emax calculation
@@ -267,13 +268,20 @@ void plot_rapidity_gap_full(TString fin="", TString fout="rapgap_full.root")
             }  
 
             // pt cut (charge-particle only)
-            if (pfch && (pfpt > 0.2)) {
+            if (pfch && (pfpt > 0.5)) {
                 h_cpf_E_pTthr->Fill(pfeta, pfphi, pfe, weight);
                 h_cpf_pt_pTthr->Fill(pfeta, pfphi, pfpt, weight);                
             }
 
             // noise cut (region-dependent, signed eta)
-            if (pfe < pfEThreshold(h_Eth, pfeta)) continue;
+            // if (pfch && (pfe < pfEThreshold(h_c_Eth, pfeta))) continue;
+            if (pfch && (pfpt < 0.5)) continue;
+            if (!pfch && (pfe < pfEThreshold(h_n_Eth, pfeta))) continue;
+            // if (pfpt < 1.0) continue; // temporary, for testing
+
+            // additional cut for spikes
+            if (!pfch && (std::abs(pfeta)>1.2) && (std::abs(pfeta)<1.5) && (pfe < 7.)) continue;
+            if (!pfch && (std::abs(pfeta)>2.3) && (std::abs(pfeta)<3) && (pfe < 10.)) continue;
 
             h_pf_E_Ethr->Fill(pfeta, pfphi, pfe, weight);
             h_pf_pt_Ethr->Fill(pfeta, pfphi, pfpt, weight);
