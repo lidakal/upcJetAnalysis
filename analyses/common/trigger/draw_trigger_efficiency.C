@@ -12,7 +12,7 @@ void draw_header()
     data->SetNDC();
     data->SetTextAlign(31);
     data->SetTextSize(28);
-    data->DrawLatex(0.95, 0.92, "2023 PbPb (5.36 TeV)");
+    data->DrawLatex(0.95, 0.92, "PbPb 1.67 nb^{-1} (5.36 TeV)");
 }
 
 void draw_trigger_efficiency()

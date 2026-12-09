@@ -22,8 +22,8 @@ void draw_pt_spectrum()
     gStyle->SetLabelSize(28, "XYZ");
     gStyle->SetLegendTextSize(20);
 
-    TString sample = "hiforwardAll_2024rereco";
-    TString suffix = "_jtpt";
+    TString sample = "HIZeroBiasAll_14Feb2025";
+    TString suffix = "";
     TFile *f = new TFile("histos/" + sample + "_pt_spectrum" + suffix + ".root"); // Created by plot_pt_spectrum.C
 
     TH2F *h_trigger_jet8_vs_jet28 = (TH2F*)f->Get("h_trigger_jet8_vs_jet28");

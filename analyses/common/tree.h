@@ -12,6 +12,7 @@ class tree {
         TChain *hi; 
         TChain *zdc;
         TChain *pf;
+        TChain *gen;
 
         // Sequential counters 
         // Each one also passes all the previous ones
@@ -125,6 +126,7 @@ class tree {
         
         // event info variables
         Float_t weight = 0.;
+        Float_t vz = -999.;
 
         // hlt variables
         Int_t HLT_HIL1NotBptxOR = -1;
@@ -136,6 +138,11 @@ class tree {
         Int_t HLT_SingleJet28_NotMBHF2AND = -1;
         Int_t HLT_ZDC1nOr = -1;
         Int_t HLT_NotMBHF2AND = -1;
+        Int_t HLT_ZeroBias = -1;
+        Int_t HLT_ZeroBias_HighRateRAW = -1;
+        Int_t HLT_UPC_ZeroBias = -1;
+        Int_t HLT_UPC_ZeroBias_PixelTrack_LowPt = -1;
+        Int_t HLT_UPC_ZeroBias_PixelTrack = -1;
 
         Int_t HLT_SingleJet8_NotMBHF2AND_presc_num = -1;
         Int_t HLT_SingleJet8_NotMBHF2AND_presc_denom = 1;
@@ -157,6 +164,7 @@ class tree {
         Int_t L1_SingleJet24_NotMBHF2AND_prescl = -1;
         Int_t L1_SingleJet28_NotMBHF2AND_prescl = -1;
         Int_t L1_NotMBHF2AND_prescl = -1;
+        Int_t L1_ZeroBias = -1;
 
         // zdc variables
         Float_t sumPlus = 0.;
@@ -169,6 +177,14 @@ class tree {
         std::vector<float> *pfPhi = nullptr;
         std::vector<float> *pfE = nullptr;
         std::vector<int>   *pfId = nullptr;
+
+        // gen particle variables
+        Int_t mult = 0;
+        std::vector<float> *genPt = nullptr;
+        std::vector<float> *genEta = nullptr;
+        std::vector<float> *genPhi = nullptr;
+        std::vector<float> *genChg = nullptr;
+        std::vector<int>   *genId = nullptr;
 };
 
 // Constructor and destructor
@@ -179,6 +195,7 @@ tree::tree(TString treeName) {
     hi = new TChain("hiEvtAnalyzer/HiTree");
     zdc = new TChain("zdcanalyzer/zdcrechit");
     pf = new TChain("particleFlowAnalyser/pftree");
+    gen = new TChain("HiGenParticleAna/hi");
 }    
 tree::~tree() {
     if (t) delete t;   
@@ -186,6 +203,7 @@ tree::~tree() {
     if (hi) delete hi;
     if (zdc) delete zdc;
     if (pf) delete pf;
+    if (gen) delete gen;
     return;
 }
 
@@ -202,7 +220,7 @@ void tree::Init() {
         std::cerr << "Error: No input files added!" << std::endl;
         return;
     }
-    if (!fileNames[0].Contains("HIForward")&&!fileNames[0].Contains("HIEmptyBX")) isMC = true;
+    if (!fileNames[0].Contains("HIForward")&&!fileNames[0].Contains("HIEmptyBX")&&!fileNames[0].Contains("HIZeroBias")) isMC = true;
 
     for (const auto& fileName : fileNames) {
         t->Add(fileName);
@@ -210,6 +228,7 @@ void tree::Init() {
         hi->Add(fileName);
         zdc->Add(fileName);
         pf->Add(fileName);
+        if (isMC) gen->Add(fileName);
     }
 
     // force TChain to load the files
@@ -218,6 +237,7 @@ void tree::Init() {
     hi->GetEntries();
     zdc->GetEntries();
     pf->GetEntries();
+    if (isMC) gen->GetEntries();
     std::cout << "Added " << nEntries << " entries from " << fileNames.size() << " files." << std::endl;
 
     // jet analyzer branches
@@ -249,6 +269,7 @@ void tree::Init() {
     }
  
     // evt info branches
+    hi->SetBranchAddress("vz", &vz);
     if (isMC) {
         hi->SetBranchAddress("weight", &weight);
     } else {
@@ -265,6 +286,11 @@ void tree::Init() {
     hlt->SetBranchAddress("HLT_HIUPC_SingleJet28_NotMBHF2AND_MaxPixelCluster50000_v2", &HLT_SingleJet28_NotMBHF2AND);
     hlt->SetBranchAddress("HLT_HIUPC_ZDC1nOR_MinPixelCluster400_MaxPixelCluster10000_v8", &HLT_ZDC1nOr);
     hlt->SetBranchAddress("HLT_HIUPC_NotMBHF2_v1", &HLT_NotMBHF2AND);
+    hlt->SetBranchAddress("HLT_HIUPC_ZeroBias_MinPixelCluster400_MaxPixelCluster10000_v8", &HLT_UPC_ZeroBias);
+    hlt->SetBranchAddress("HLT_HIUPC_ZeroBias_SinglePixelTrackLowPt_MaxPixelCluster400_v8", &HLT_UPC_ZeroBias_PixelTrack_LowPt);
+    hlt->SetBranchAddress("HLT_HIUPC_ZeroBias_SinglePixelTrack_MaxPixelTrack_v8", &HLT_UPC_ZeroBias_PixelTrack);
+    hlt->SetBranchAddress("HLT_HIZeroBias_HighRateRAW_v1", &HLT_ZeroBias_HighRateRAW);
+    hlt->SetBranchAddress("HLT_HIZeroBias_v10", &HLT_ZeroBias);
 
     hlt->SetBranchAddress("HLT_HIUPC_SingleJet8_NotMBHF2AND_MaxPixelCluster50000_v2_PrescaleNumerator", &HLT_SingleJet8_NotMBHF2AND_presc_num);
     hlt->SetBranchAddress("HLT_HIUPC_SingleJet12_NotMBHF2AND_MaxPixelCluster50000_v2_PrescaleNumerator", &HLT_SingleJet12_NotMBHF2AND_presc_num);
@@ -286,6 +312,7 @@ void tree::Init() {
     hlt->SetBranchAddress("L1_SingleJet24_NotMinimumBiasHF2_AND_BptxAND_Prescl", &L1_SingleJet24_NotMBHF2AND_prescl);
     hlt->SetBranchAddress("L1_SingleJet28_NotMinimumBiasHF2_AND_BptxAND_Prescl", &L1_SingleJet28_NotMBHF2AND_prescl);
     hlt->SetBranchAddress("L1_NotMinimumBiasHF2_AND_BptxAND_Prescl", &L1_NotMBHF2AND_prescl);
+    hlt->SetBranchAddress("L1_ZeroBias", &L1_ZeroBias);
 
     // zdc branches
     zdc->SetBranchAddress("sumPlus", &sumPlus);
@@ -299,11 +326,21 @@ void tree::Init() {
     pf->SetBranchAddress("pfE", &pfE);
     pf->SetBranchAddress("pfId", &pfId);
 
+    // gen particle branches
+    if (isMC) {
+        gen->SetBranchAddress("mult", &mult);
+        gen->SetBranchAddress("pt", &genPt);
+        gen->SetBranchAddress("eta", &genEta);
+        gen->SetBranchAddress("phi", &genPhi);
+        gen->SetBranchAddress("pdg", &genId);
+        gen->SetBranchAddress("chg", &genChg);
+    }
+
     // JEC
-    loadJEC("/u/user/lidakal/UPC2023/CMSSW_13_2_15_OLD/src/PhysicsJetEnergyCorrection/MCTruthStudies/21153_ParallelizationWithCondor/FilesMyFunction_beamAPlusB_Pthat8_26EtaBins_allCones_relrsp0to2/ak4pf/ParallelMC_L2Relative_AK4PF.txt");
+    loadJEC("/afs/cern.ch/user/l/lkalipol/private/upc2023/upcJetAnalysis/JEC/txt_files/L2_2023UPC/ParallelMC_L2Relative_AK4PF.txt");
 
     // Veto map
-    loadVetoMap("/u/user/lidakal/UPC2023/upcJetAnalysis/analyses/common/vetomaps/Summer23BPixPrompt23_RunD_v0.root");
+    loadVetoMap("/afs/cern.ch/user/l/lkalipol/private/upc2023/upcJetAnalysis/analyses/common/vetomaps/Summer23BPixPrompt23_RunD_v1.root");
     // loadVetoMap("/u/user/lidakal/UPC2023/upcJetAnalysis/analyses/common/vetomaps/Summer24Prompt25_RunCDEFG.root");
 }
 Long64_t tree::GetEntries() {
@@ -315,6 +352,12 @@ void tree::GetEntry(Long64_t ientry) {
     hi->GetEntry(ientry);
     zdc->GetEntry(ientry);
     pf->GetEntry(ientry);
+    if (isMC) gen->GetEntry(ientry);
+
+    if (nref>MAXJETS) {
+        std::cout << "WARNING: nref="<<nref << std::endl;
+        nref=MAXJETS;
+    }
 
     // calculate corrected pt
     if (JEC) {
@@ -326,6 +369,8 @@ void tree::GetEntry(Long64_t ientry) {
             // jtpt[ijet] = corpt[ijet];
         }
     }
+    
+
 
     // renew values from previous event
     passHFp = true;
@@ -442,6 +487,7 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
             else if (HLT_SingleJet24_NotMBHF2AND==1) weight = 1.;
             else if (HLT_SingleJet20_NotMBHF2AND==1) weight = 1.;
             else if (HLT_SingleJet16_NotMBHF2AND==1) weight = 1.; // EDITED FOR TEST
+            else if (HLT_SingleJet12_NotMBHF2AND==1) weight = 1.; // EDITED FOR TEST
             else if (HLT_SingleJet8_NotMBHF2AND==1) weight = PS8; // EDITED FOR TEST
             else return false;
         }
@@ -463,14 +509,17 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
     }    
     
     // dijet selections
+    double etamax = 1.;
     if (dijetcond) {
         if (nref < 2) return false;
         if (jtpt[0] < 30) return false;
         if (jtpt[1] < 20) return false;
+
+        
+        if (std::abs(jteta[0]) > etamax || std::abs(jteta[1]) > etamax) return false;
         nEntriesPassJetKin++;
         for (Int_t ijet=0; ijet<2; ijet++) {
             // jet kinematics
-            if (std::abs(jteta[ijet]) > 2.5) return false;
             // std::cout << "\tPassed dijet kinematics, nref=" << nref << std::endl;
             // jet id selections
             if (!passJetID(jteta[ijet], 
@@ -494,6 +543,7 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
             //     jtPfCHM[2], jtPfNHM[2], jtPfCEM[2], jtPfNEM[2], jtPfMUM[2], 
             //     jtPfCHF[2], jtPfNHF[2], jtPfCEF[2], jtPfNEF[2], jtPfMUF[2])
             // && passVetoMap(jteta[2], jtphi[2])
+            && std::abs(jteta[2]) < etamax
             && jtpt[2] > 20) return false;
         // add veto for tracks in forward w pt>6
         // std::cout << "\tAdditional activity passed" << std::endl;
@@ -546,7 +596,7 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
         nEntriesPassHLT++;
     }
     
-    // zdc cuts for 0n0n
+    // zdc cuts for 0n0n : irrelevant for ref
     if (zdccond) {
         if (!isMC) {
             if (!pass0n0n(sumPlus, sumMinus)) return false;
@@ -562,7 +612,7 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
         nEntriesPassJetKin++;
         for (Int_t ijet=0; ijet<2; ijet++) {
             // jet kinematics
-            if (std::abs(refeta[ijet]) > 2.5) return false;
+            if (std::abs(refeta[ijet]) > 1.) return false;
             // std::cout << "\tPassed dijet kinematics, nref=" << nref << std::endl;
             // jet id selections
             // if (!passJetID(jteta[ijet], 
@@ -636,6 +686,7 @@ void tree::loadVetoMap(const std::string VetoMapPath) {
 void tree::loadJEC(const std::string JECPath) {
     std::vector<std::string> jec_files = {JECPath};
     JEC = new JetCorrector(jec_files);
+    if (!JEC) { throw std::runtime_error("Error: Could not JEC file: " + JECPath);}
     std::cout << "\033[1;32mLoaded Jet Energy Corrections from: " << JECPath << "\033[0m" << std::endl;
 }
 
@@ -673,20 +724,20 @@ bool tree::pfIsCharged(Int_t id) {
 bool tree::passJetID(Float_t eta, Int_t CHM, Int_t NHM, Int_t CEM, Int_t NEM, Int_t MUM, Float_t CHF, Float_t NHF, Float_t CEF, Float_t NEF, Float_t MUF) {
     // info: https://cms-talk.web.cern.ch/t/updated-jet-selection-criterion-for-jet-veto-map/130527
     // info: https://twiki.cern.ch/twiki/bin/viewauth/CMS/JetID13p6TeV, 2023 BCD, AK4CHS
-    Int_t mult_c = CHM + NHM + MUM;
-    Int_t mult_n = CEM + NEM;
-    Int_t mult = mult_c + mult_n;
+    Int_t n_c = CHM + NHM + MUM;
+    Int_t n_n = CEM + NEM;
+    Int_t n_all = n_c + n_n;
     if (std::abs(eta) <= 2.6) {
-        if ((mult<2) || (mult_c<1)) return false;
+        if ((n_all<2) || (n_c<1)) return false;
         if ((NHF>0.99) || (CHF<0.01) || (CEF>0.8) || (NEF>0.9) || (MUF>0.8)) return false;
     } else if (std::abs(eta) <= 2.7) {
-        if (mult_c<1) return false;
+        if (n_c<1) return false;
         if ((NHF>0.9) || (NEF>0.99) || (CEF>0.8) || (MUF>0.8)) return false;
     } else if (std::abs(eta) <= 3.0) {
-        if (mult_n<2) return false;
+        if (n_n<2) return false;
         if ((NHF>0.99) || (NEF>0.99)) return false;
     } else if (std::abs(eta) <= 5.0) {
-        if (mult_n<11) return false;
+        if (n_n<11) return false;
         if (NEF>0.4) return false;
     }
     return true;
