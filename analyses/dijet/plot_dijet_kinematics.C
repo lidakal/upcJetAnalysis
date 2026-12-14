@@ -8,18 +8,19 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
     std::cout << "Input file: " << fin << std::endl;
     std::cout << "Output file: " << fout << std::endl;
 
-    tree t("ak4PFJetAnalyzer/t");
+    tree t("ak0PFJetAnalyzer/t");
     if (fin != "") {
         t.Add(fin);
     } else {
-        // t.Add("/u/user/lidakal/SE_UserHome/HIForward0/crab_HiForward0_HIRun2023A-16Jan2024-v1_ZDCjson_wCCfilter/260629_023836/0000/HiForestMiniAOD_*.root");
-        // t.Add("/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_v2/260908_062207/0000/HiForestMiniAOD_1*.root");
+        // t.Add("/u/user/lidakal/SE_UserHome/HIForward0/crab_HiForward0_HIRun2023A-16Jan2024-v1_ZDCjson_wCCfilter_wNotMBHLT/260901_042156/0000/HiForestMiniAOD_*.root");
+        t.Add("/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_v2/260908_062207/0000/HiForestMiniAOD_*.root");
         // t.Add("/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamB_Pthat10_5p36TeV/crab_GNucleus-Diffraction-PhotonBeamB_Pthat10_5p36TeV-forest_v2/260813_082421/0000/HiForestMiniAOD_1*.root");
         // t.Add("/u/user/lidakal/SE_UserHome/HIForward0/crab_HiForward0_HIRun2025A-PromptReco-v1_ZDCjson/261026_055856/0006/HiForestMiniAOD_*.root");
-        t.Add("root://cluster142.knu.ac.kr//store/user/lkalipol//gmgm2qqbar_pthat10_5p36TeV_v2/crab_gmgm2qqbar_pthat10_5p36TeV-FOREST/261114_063954/0000/HiForestMiniAOD_1*.root");
+        // t.Add("root://cluster142.knu.ac.kr//store/user/lkalipol//gmgm2qqbar_pthat10_5p36TeV_v2/crab_gmgm2qqbar_pthat10_5p36TeV-FOREST/261114_063954/0000/HiForestMiniAOD_1*.root");
     }
     t.Init();
 
+    // general dijet histograms
     TH2F *h_pt1_pt2 = new TH2F("h_pt1_pt2", "x=pt1, y=pt2", npt_bins, pt_bins, npt_bins, pt_bins);
     TH2F *h_eta1_eta2 = new TH2F("h_eta1_eta2", "x=eta1, y=eta2", neta_bins_s, eta_bins_s, neta_bins_s, eta_bins_s);
     TH3F *h_eta1_eta2_midEta = new TH3F("h_eta1_eta2_midEta", "x=eta1, y=eta2, y=midEta", neta_bins_s, eta_bins_s, neta_bins_s, eta_bins_s, neta_bins_s, eta_bins_s);
@@ -30,6 +31,8 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
     TH1F *h_dphi = new TH1F("h_dphi", "dijet #Delta#phi", ndphi_bins, dphi_bins);
     TH1F *h_deta = new TH1F("h_deta", "dijet #Delta#eta", ndeta_bins, deta_bins);
     TH1F *h_dR = new TH1F("h_dR", "dijet #DeltaR", ndeta_bins, deta_bins);
+
+    // observables
     TH1F *h_QT = new TH1F("h_QT", "dijet QT", nQT_bins, QT_bins);
     TH1F *h_PT = new TH1F("h_PT", "dijet PT", nQT_bins, QT_bins);
     TH1F *h_QT_after_cuts = new TH1F("h_QT_after_cuts", "dijet QT", nQT_bins, QT_bins);
@@ -48,11 +51,30 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
     TH3F *h_cos2PHI_vs_QT_vs_x2 = new TH3F("h_cos2PHI_vs_QT_vs_x2", "x=qt, y=xBj(with +|yjj|), z=cos(2*PHI)", nQT_bins, QT_bins, nx_bins, x_bins, ncos2PHI_bins, cos2PHI_bins);
     TH3F *h_cos2PHI_vs_Minv_vs_y = new TH3F("h_cos2PHI_vs_Minv_vs_y", "x=dijet invariant mass, y=dijet rapidity, z=cos(2*PHI)", nMinv_bins, Minv_bins, neta_bins, eta_bins, ncos2PHI_bins, cos2PHI_bins);
     TH1F *h_Minv_after_cuts = new TH1F("h_Minv_after_cuts", "dijet invariant mass after all cuts", nMinv_bins, Minv_bins);
+    TH1F *h_y_after_cuts = new TH1F("h_y_after_cuts", "dijet rapidity after all cuts", neta_bins, eta_bins);
 
     TH2F *h_cos4PHI_vs_QT = new TH2F("h_cos4PHI_vs_QT", "cos(4*PHI) vs QT", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins);
     TH3F *h_cos4PHI_vs_QT_vs_y = new TH3F("h_cos4PHI_vs_QT_vs_y", "x=qt, y=dijet rapidity, z=cos(4*PHI)", nQT_bins, QT_bins, neta_bins, eta_bins, ncos2PHI_bins, cos2PHI_bins);
     TH3F *h_cos4PHI_vs_QT_vs_x1 = new TH3F("h_cos4PHI_vs_QT_vs_x1", "x=qt, y=xBj(with -|yjj|), z=cos(4*PHI)", nQT_bins, QT_bins, nx_bins, x_bins, ncos2PHI_bins, cos2PHI_bins);
     TH3F *h_cos4PHI_vs_QT_vs_x2 = new TH3F("h_cos4PHI_vs_QT_vs_x2", "x=qt, y=xBj(with +|yjj|), z=cos(4*PHI)", nQT_bins, QT_bins, nx_bins, x_bins, ncos2PHI_bins, cos2PHI_bins);
+
+    TH3F *h_cos2PHI_vs_QT_vs_frg_y1 = new TH3F("h_cos2PHI_vs_QT_vs_frg_y1", "x=qt, y=cos2PHI, y=FRG, 1st yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos2PHI_vs_QT_vs_frg_y2 = new TH3F("h_cos2PHI_vs_QT_vs_frg_y2", "x=qt, y=cos2PHI, y=FRG, 2nd yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos2PHI_vs_QT_vs_frg_y3 = new TH3F("h_cos2PHI_vs_QT_vs_frg_y3", "x=qt, y=cos2PHI, y=FRG, 3rd yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos2PHI_vs_QT_vs_frg_y4 = new TH3F("h_cos2PHI_vs_QT_vs_frg_y4", "x=qt, y=cos2PHI, y=FRG, 4th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos2PHI_vs_QT_vs_frg_y5 = new TH3F("h_cos2PHI_vs_QT_vs_frg_y5", "x=qt, y=cos2PHI, y=FRG, 5th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos2PHI_vs_QT_vs_frg_y6 = new TH3F("h_cos2PHI_vs_QT_vs_frg_y6", "x=qt, y=cos2PHI, y=FRG, 6th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos2PHI_vs_QT_vs_frg_y7 = new TH3F("h_cos2PHI_vs_QT_vs_frg_y7", "x=qt, y=cos2PHI, y=FRG, 7th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos2PHI_vs_QT_vs_frg_y8 = new TH3F("h_cos2PHI_vs_QT_vs_frg_y8", "x=qt, y=cos2PHI, y=FRG, 8th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+
+    TH3F *h_cos4PHI_vs_QT_vs_frg_y1 = new TH3F("h_cos4PHI_vs_QT_vs_frg_y1", "x=qt, y=cos4PHI, y=FRG, 1st yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos4PHI_vs_QT_vs_frg_y2 = new TH3F("h_cos4PHI_vs_QT_vs_frg_y2", "x=qt, y=cos4PHI, y=FRG, 2nd yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos4PHI_vs_QT_vs_frg_y3 = new TH3F("h_cos4PHI_vs_QT_vs_frg_y3", "x=qt, y=cos4PHI, y=FRG, 3rd yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos4PHI_vs_QT_vs_frg_y4 = new TH3F("h_cos4PHI_vs_QT_vs_frg_y4", "x=qt, y=cos4PHI, y=FRG, 4th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos4PHI_vs_QT_vs_frg_y5 = new TH3F("h_cos4PHI_vs_QT_vs_frg_y5", "x=qt, y=cos4PHI, y=FRG, 5th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos4PHI_vs_QT_vs_frg_y6 = new TH3F("h_cos4PHI_vs_QT_vs_frg_y6", "x=qt, y=cos4PHI, y=FRG, 6th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos4PHI_vs_QT_vs_frg_y7 = new TH3F("h_cos4PHI_vs_QT_vs_frg_y7", "x=qt, y=cos4PHI, y=FRG, 7th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
+    TH3F *h_cos4PHI_vs_QT_vs_frg_y8 = new TH3F("h_cos4PHI_vs_QT_vs_frg_y8", "x=qt, y=cos4PHI, y=FRG, 8th yjj bin", nQT_bins, QT_bins, ncos2PHI_bins, cos2PHI_bins, ndeta_bins, deta_bins);
 
     // Random number generator for randomizing jet order
     std::random_device rd;  
@@ -193,6 +215,7 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
             h_PT_after_cuts->Fill(pt, weight);
             h_QT_PT_after_cuts->Fill(qt, pt, weight);
             h_Minv_after_cuts->Fill(minv, weight);
+            h_y_after_cuts->Fill(y, weight);
             h_PHI->Fill(PHI, weight);
             h_PHI_signed->Fill(PHI_signed, weight);
 
@@ -217,6 +240,35 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
                                 << "\n\tWarning: x1 > 1, x1 = " << x1 << ", minv = " << minv << ", y = " << y << std::endl;
             if (x2>1) std::cout << "ient = " << ient 
                                 << "\n\tWarning: x2 > 1, x2 = " << x2 << ", minv = " << minv << ", y = " << y << std::endl;
+
+            double frg=t.FRG, brg=t.BRG;
+            if (t.FRG>t.BRG) std::swap(frg, brg); // make it so frg=smaller gap
+            if (y<-1.) continue;
+            if (y<-0.75) {
+                h_cos2PHI_vs_QT_vs_frg_y1->Fill(qt, cos2PHI, frg, weight);
+                h_cos4PHI_vs_QT_vs_frg_y1->Fill(qt, cos4PHI, frg, weight);
+            } else if (y<-0.5) {
+                h_cos2PHI_vs_QT_vs_frg_y2->Fill(qt, cos2PHI, frg, weight);
+                h_cos4PHI_vs_QT_vs_frg_y2->Fill(qt, cos4PHI, frg, weight);
+            } else if (y<-0.25) {
+                h_cos2PHI_vs_QT_vs_frg_y3->Fill(qt, cos2PHI, frg, weight);
+                h_cos4PHI_vs_QT_vs_frg_y3->Fill(qt, cos4PHI, frg, weight);
+            } else if (y<-0.) {
+                h_cos2PHI_vs_QT_vs_frg_y4->Fill(qt, cos2PHI, frg, weight);
+                h_cos4PHI_vs_QT_vs_frg_y4->Fill(qt, cos4PHI, frg, weight);
+            } else if (y<0.25) {
+                h_cos2PHI_vs_QT_vs_frg_y5->Fill(qt, cos2PHI, frg, weight);
+                h_cos4PHI_vs_QT_vs_frg_y5->Fill(qt, cos4PHI, frg, weight);
+            } else if (y<0.5) {
+                h_cos2PHI_vs_QT_vs_frg_y6->Fill(qt, cos2PHI, frg, weight);
+                h_cos4PHI_vs_QT_vs_frg_y6->Fill(qt, cos4PHI, frg, weight);
+            } else if (y<0.75) {
+                h_cos2PHI_vs_QT_vs_frg_y7->Fill(qt, cos2PHI, frg, weight);
+                h_cos4PHI_vs_QT_vs_frg_y7->Fill(qt, cos4PHI, frg, weight);
+            } else if (y<1.) {
+                h_cos2PHI_vs_QT_vs_frg_y8->Fill(qt, cos2PHI, frg, weight);
+                h_cos4PHI_vs_QT_vs_frg_y8->Fill(qt, cos4PHI, frg, weight);
+            }
         }
     }
 
@@ -253,11 +305,30 @@ void plot_dijet_kinematics(TString fin="", TString fout="dijet_kinematics.root")
     h_eta1_eta2_dijetEta->Write();
     h_y1_y2_dijetY->Write();
     h_y1_y2_dijetY_wSwap->Write();
+    h_y_after_cuts->Write();
 
     h_cos4PHI_vs_QT->Write();
     h_cos4PHI_vs_QT_vs_y->Write();
     h_cos4PHI_vs_QT_vs_x1->Write();
     h_cos4PHI_vs_QT_vs_x2->Write();
+
+    h_cos2PHI_vs_QT_vs_frg_y1->Write();
+    h_cos2PHI_vs_QT_vs_frg_y2->Write();
+    h_cos2PHI_vs_QT_vs_frg_y3->Write();
+    h_cos2PHI_vs_QT_vs_frg_y4->Write();
+    h_cos2PHI_vs_QT_vs_frg_y5->Write();
+    h_cos2PHI_vs_QT_vs_frg_y6->Write();
+    h_cos2PHI_vs_QT_vs_frg_y7->Write();
+    h_cos2PHI_vs_QT_vs_frg_y8->Write();
+
+    h_cos4PHI_vs_QT_vs_frg_y1->Write();
+    h_cos4PHI_vs_QT_vs_frg_y2->Write();
+    h_cos4PHI_vs_QT_vs_frg_y3->Write();
+    h_cos4PHI_vs_QT_vs_frg_y4->Write();
+    h_cos4PHI_vs_QT_vs_frg_y5->Write();
+    h_cos4PHI_vs_QT_vs_frg_y6->Write();
+    h_cos4PHI_vs_QT_vs_frg_y7->Write();
+    h_cos4PHI_vs_QT_vs_frg_y8->Write();
 
     f->Close();
 } 

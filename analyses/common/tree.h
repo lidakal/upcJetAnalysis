@@ -81,13 +81,15 @@ class tree {
         bool pass0nXnInclusive(Float_t, Float_t);
         bool passXnXn(Float_t, Float_t);
         bool pfIsCharged(Int_t id);
+        void loadEth(const std::string);
         double pfEThreshold(double eta);
-        void calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, double PFPtMin=0.2);
+        void calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, double PFPtMin=0.5);
         void EntryCount();
 
         bool isMC = false;
         TH2D* hvetomap_;
         JetCorrector *JEC = nullptr;
+        TH2D* h_Eth_;
         const static Int_t MAXJETS = 100;
         const double PS8 = 1.85749;
         const double PS12 = 1.70506;
@@ -336,11 +338,16 @@ void tree::Init() {
         gen->SetBranchAddress("chg", &genChg);
     }
 
+    // PF energy thresholds
+    loadEth("/u/user/lidakal/UPC2023/upcJetAnalysis/analyses/dijet/histos/hiemptybx_16Jan2024_noFilter_Eth.root");
+
     // JEC
-    loadJEC("../JEC/txt_files/L2_2023UPC/ParallelMC_L2Relative_AK4PF.txt");
+    loadJEC("/u/user/lidakal/UPC2023/CMSSW_13_2_15_OLD/src/PhysicsJetEnergyCorrection/MCTruthStudies/21153_ParallelizationWithCondor/FilesMyFunction_beamAPlusB_Pthat8_26EtaBins_relrsp0to3_allCones_noEventVetoModifiedJetID/ak4pf/ParallelMC_L2Relative_AK4PF.txt");
 
     // Veto map
-    loadVetoMap("vetomaps/Summer23BPixPrompt23_RunD_v1.root");
+    loadVetoMap("/u/user/lidakal/UPC2023/upcJetAnalysis/analyses/common/vetomaps/Summer23BPixPrompt23_RunD_v0.root");
+
+    
 }
 Long64_t tree::GetEntries() {
     return t->GetEntries();
@@ -393,19 +400,32 @@ void tree::GetEntry(Long64_t ientry) {
     iPF_BRG = -1;
 }
 
+// double tree::pfEThreshold(double eta)
+// {
+//     if (eta >= 3.0)  return Ethr_HFp;    // HF+  [3.0, 5.0]
+//     if (eta >= 2.5)  return Ethr_EC2p;   // EC2+ [2.5, 3.0)
+//     if (eta >= 1.3)  return Ethr_EC1p;   // EC1+ [1.3, 2.5)
+//     if (eta >= 0.0)  return Ethr_BBp;    // BB+  [0.0, 1.3)
+//     if (eta >= -1.3) return Ethr_BBm;    // BB-  [-1.3, 0.0)
+//     if (eta >= -2.5) return Ethr_EC1m;   // EC1- [-2.5, -1.3)
+//     if (eta >= -3.0) return Ethr_EC2m;   // EC2- [-3.0, -2.5)
+//     return Ethr_HFm;                     // HF-  [-5.0, -3.0)
+// }
+
+// thresholds for neutral candidates
 double tree::pfEThreshold(double eta)
 {
-    if (eta >= 3.0)  return Ethr_HFp;    // HF+  [3.0, 5.0]
-    if (eta >= 2.5)  return Ethr_EC2p;   // EC2+ [2.5, 3.0)
-    if (eta >= 1.3)  return Ethr_EC1p;   // EC1+ [1.3, 2.5)
-    if (eta >= 0.0)  return Ethr_BBp;    // BB+  [0.0, 1.3)
-    if (eta >= -1.3) return Ethr_BBm;    // BB-  [-1.3, 0.0)
-    if (eta >= -2.5) return Ethr_EC1m;   // EC1- [-2.5, -1.3)
-    if (eta >= -3.0) return Ethr_EC2m;   // EC2- [-3.0, -2.5)
-    return Ethr_HFm;                     // HF-  [-5.0, -3.0)
+    int ibin = h_Eth_->GetXaxis()->FindBin(eta);
+    double Eth = h_Eth_->GetBinContent(ibin);
+
+    // additional cuts for spikes in MC 
+    if ((std::abs(eta)>1.2) && (std::abs(eta)<1.5)) Eth = 7.;
+    if ((std::abs(eta)>2.3) && (std::abs(eta)<3)) Eth = 10.;
+
+    return Eth;
 }
 
-void tree::calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, double PFPtMin=0.2) {
+void tree::calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, double PFPtMin=0.5) {
     
     GetEntry(ientry); // renew RG values from previous event inside GetEntry()
     
@@ -414,6 +434,7 @@ void tree::calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, dou
         double pfe = pfE->at(i);
         double pfpt = pfPt->at(i);
         int    pfid = pfId->at(i);
+        bool   pfch = pfIsCharged(pfid);
 
         // HF cuts
         if (pfeta > 3.) {
@@ -439,10 +460,11 @@ void tree::calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, dou
             if (pfeta > Ethr_EC2m) passEC2m = false;
         }
 
-        // RG in full detector (charged+neutral, E > Ethr)
+        // RG in full detector (charged pT>0.5, neutral E>Ethr)
         double maxEta_forward = (iPF_FRG >= 0) ? pfEta->at(iPF_FRG) : -detLim; // look for -detLim -> +detLim for the rightmost candidate
         double maxEta_backward = (iPF_BRG >= 0) ? pfEta->at(iPF_BRG) : +detLim; // look for +detLim -> -detLim for the leftmost candidate
-        if (pfe > pfEThreshold(pfeta)) {
+        if ((pfch && (pfpt > PFPtMin)) 
+        || ((!pfch) && (pfe > pfEThreshold(pfeta)))) {
             if (pfeta > maxEta_forward) iPF_FRG = i;
             if (pfeta < maxEta_backward) iPF_BRG = i;
         }
@@ -450,7 +472,7 @@ void tree::calcRapGap(Long64_t ientry, double detLim=5.0, double trkLim=3.0, dou
         // RG in tracker (charged only, pT > 0.2 GeV)
         double maxEta_forward_tracker = (iPF_FRG_trk >= 0) ? pfEta->at(iPF_FRG_trk) : -trkLim; // look from -trkLim -> +trkLim
         double maxEta_backward_tracker = (iPF_BRG_trk >= 0) ? pfEta->at(iPF_BRG_trk) : +trkLim; // look from +trkLim -> -trkLim
-        if (pfIsCharged(pfid) && (std::abs(pfeta) < trkLim) && (pfpt > PFPtMin)) {
+        if (pfch && (std::abs(pfeta) < trkLim) && (pfpt > PFPtMin)) {
             if (pfeta > maxEta_forward_tracker) iPF_FRG_trk = i;
             if (pfeta < maxEta_backward_tracker) iPF_BRG_trk = i;
         }
@@ -551,20 +573,22 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
 
     // rapidity gap
     if (rapgapcond) {
-        double lim = 3.;
-        double ptmin = 0.2;
-        calcRapGap(ientry, true, lim, ptmin);
+        double lim = 5.0;
+        double trklim = 3.;
+        double ptmin = 0.5;
+        calcRapGap(ientry, lim, trklim, ptmin);
+
         // HF + EC2 cuts
-        if (FRG_trk>BRG_trk) {
-            if (!passHFp) return false;
-            // if (!passEC2p) return false;
-        } else {
-            if (!passHFm) return false;
-            // if (!passEC2m) return false;
-        }
-        // if (!passHFp) return false;
-        // if (!passHFm) return false;
-        nEntriesPassHF++;
+        // if (FRG_trk>BRG_trk) {
+        //     if (!passHFp) return false;
+        //     // if (!passEC2p) return false;
+        // } else {
+        //     if (!passHFm) return false;
+        //     // if (!passEC2m) return false;
+        // }
+        // // if (!passHFp) return false;
+        // // if (!passHFm) return false;
+        // nEntriesPassHF++;
 
         // Tracker RG
         // if (FRG_trk>BRG_trk) {
@@ -573,6 +597,12 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
         //     if (BRG_trk<1.2) return false;
         // }
         // nEntriesPassRG++;
+
+        // Total RG
+        double minrg = 2.; // equiv. to HF cut
+        if ((FRG>BRG) && FRG<minrg) return false;
+        if ((FRG<BRG) && BRG<minrg) return false;
+        nEntriesPassRG++;
     }
 
     nEntriesPassAll++;
@@ -679,14 +709,27 @@ void tree::loadVetoMap(const std::string VetoMapPath) {
     fvm->Close();
 
     // showing that the veto map was obtained
-    std::cout << "\033[1;32mLoaded Jet Veto Map from: " << VetoMapPath << "\033[0m" << std::endl;
+    std::cout << "\033[1;32m\nLoaded Jet Veto Map from: " << VetoMapPath << "\033[0m" << std::endl;
 }
 
 void tree::loadJEC(const std::string JECPath) {
     std::vector<std::string> jec_files = {JECPath};
     JEC = new JetCorrector(jec_files);
     if (!JEC) { throw std::runtime_error("Error: Could not JEC file: " + JECPath);}
-    std::cout << "\033[1;32mLoaded Jet Energy Corrections from: " << JECPath << "\033[0m" << std::endl;
+    std::cout << "\033[1;32m\nLoaded Jet Energy Corrections from: " << JECPath << "\033[0m" << std::endl;
+}
+
+void tree::loadEth(const std::string EthPath) {
+    TFile *f = TFile::Open(EthPath.c_str(),"read");
+    if(!f){throw std::runtime_error("Error: Could not open Eth file: " + EthPath);}
+    TH2D *h_n_Eth = (TH2D*)f->Get("h_n_Eth");
+    if(!h_n_Eth){throw std::runtime_error("Error: h_n_Eth histogram not in file");}
+    h_Eth_ = (TH2D*)h_n_Eth->Clone("h_Eth_");
+    h_Eth_->SetDirectory(0);
+    f->Close();
+
+    // showing that the veto map was obtained
+    std::cout << "\033[1;32m\nLoaded h_n_Eth from: " << EthPath << "\033[0m" << std::endl;
 }
 
 bool tree::pass0n0n(Float_t sumPlus, Float_t sumMinus) {
