@@ -2,6 +2,11 @@
 
 void SetGlobalStyle(int font = 43, float pixelSize = 28)
 {
+    // Color palette
+
+    // Drawing options
+    gStyle->SetErrorX(1);
+
     // Axes (tick labels and titles), per axis
     gStyle->SetLabelFont(font, "XYZ");
     gStyle->SetLabelSize(pixelSize-4, "XYZ");
@@ -44,6 +49,36 @@ void formatCanvas2D(TCanvas *c, int width = 800, int height = 700)
     c->SetBottomMargin(0.15);
     c->SetLeftMargin(0.15);
     c->SetRightMargin(0.15);
+}
+
+// Canvas with two stacked pads (main plot on top, pull/ratio below).
+// Outer margins match formatCanvas1D as fractions of the full canvas height/width.
+// split = fraction of the canvas height given to the bottom (pull) pad.
+void formatCanvasPull(TCanvas *c, TPad *&pad_top, TPad *&pad_bot,
+                      int width = 800, int height = 900, double split = 0.3)
+{
+    c->SetCanvasSize(width, height);
+    c->cd();
+
+    TString name = c->GetName();
+
+    pad_top = new TPad(name + "_pad_top", "", 0., split, 1., 1.);
+    pad_bot = new TPad(name + "_pad_bot", "", 0., 0., 1., split);
+
+    // margins in pad units = (fraction of canvas) / (pad height fraction)
+    pad_top->SetTopMargin(0.1 / (1. - split));
+    pad_top->SetBottomMargin(0.02);    // x axis is drawn on the pull pad
+    pad_top->SetLeftMargin(0.15);
+    pad_top->SetRightMargin(0.1);
+
+    pad_bot->SetTopMargin(0.03);
+    pad_bot->SetBottomMargin(0.15 / split);
+    pad_bot->SetLeftMargin(0.15);
+    pad_bot->SetRightMargin(0.1);
+    pad_bot->SetGridy();
+
+    pad_top->Draw();
+    pad_bot->Draw();
 }
 
 void draw_header() 
