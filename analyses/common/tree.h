@@ -20,6 +20,9 @@ class tree {
         Long64_t nEntries = 0;
         Long64_t nEntriesPassHLT = 0; // also PV and CC filters
         Long64_t nEntriesPassZDC = 0;
+        Long64_t nEntriesPassJetNref = 0;
+        Long64_t nEntriesPassJet1Pt = 0;
+        Long64_t nEntriesPassJet2Pt = 0;
         Long64_t nEntriesPassJetKin = 0;
         Long64_t nEntriesPassJetID = 0;
         Long64_t nEntriesPassJetVM = 0;
@@ -71,6 +74,7 @@ class tree {
         void GetEntry(Long64_t);
         bool passFilter(Long64_t, bool, bool, bool, bool, bool);
         bool passFilterRef(Long64_t, bool, bool, bool, bool, bool);
+        bool passFilterGen(Long64_t, bool, bool, bool, bool, bool);
         void loadVetoMap(const std::string);
         bool passVetoMap(Float_t, Float_t);
         bool passJetID(Float_t, Int_t, Int_t, Int_t, Int_t, Int_t, Float_t, Float_t, Float_t, Float_t, Float_t);
@@ -125,6 +129,12 @@ class tree {
         Float_t refeta[MAXJETS];
         Float_t refphi[MAXJETS];
         Float_t refm[MAXJETS];
+
+        Int_t ngen = 0;
+        Float_t genpt[MAXJETS];
+        Float_t geneta[MAXJETS];
+        Float_t genphi[MAXJETS];
+        Float_t genm[MAXJETS];
         
         // event info variables
         Float_t weight = 0.;
@@ -224,6 +234,18 @@ void tree::Init() {
     }
     if (!fileNames[0].Contains("HIForward")&&!fileNames[0].Contains("HIEmptyBX")&&!fileNames[0].Contains("HIZeroBias")) isMC = true;
 
+    // Check name for jet tree
+    t->Add(fileNames[0]);
+    TFile* f = TFile::Open(t->GetListOfFiles()->First()->GetTitle());
+    for (auto jetName : {
+        "ak0PFJetAnalyzer/t", 
+        "ak4PFJetAnalyzer/t"
+    }) {
+        if (f->Get(jetName) != nullptr) t = new TChain(jetName);
+    }
+    f->Close();
+    delete f;
+
     for (const auto& fileName : fileNames) {
         t->Add(fileName);
         hlt->Add(fileName);
@@ -268,6 +290,12 @@ void tree::Init() {
         t->SetBranchAddress("refeta", refeta);
         t->SetBranchAddress("refphi", refphi);
         t->SetBranchAddress("refm", refm);
+
+        t->SetBranchAddress("ngen", &ngen);
+        t->SetBranchAddress("genpt", genpt);
+        t->SetBranchAddress("geneta", geneta);
+        t->SetBranchAddress("genphi", genphi);
+        t->SetBranchAddress("genm", genm);
     }
  
     // evt info branches
@@ -291,8 +319,11 @@ void tree::Init() {
     hlt->SetBranchAddress("HLT_HIUPC_ZeroBias_MinPixelCluster400_MaxPixelCluster10000_v8", &HLT_UPC_ZeroBias);
     hlt->SetBranchAddress("HLT_HIUPC_ZeroBias_SinglePixelTrackLowPt_MaxPixelCluster400_v8", &HLT_UPC_ZeroBias_PixelTrack_LowPt);
     hlt->SetBranchAddress("HLT_HIUPC_ZeroBias_SinglePixelTrack_MaxPixelTrack_v8", &HLT_UPC_ZeroBias_PixelTrack);
-    hlt->SetBranchAddress("HLT_HIZeroBias_HighRateRAW_v1", &HLT_ZeroBias_HighRateRAW);
-    hlt->SetBranchAddress("HLT_HIZeroBias_v10", &HLT_ZeroBias);
+    if (fileNames[0].Contains("HIZeroBias")) {
+        hlt->SetBranchAddress("HLT_HIZeroBias_HighRateRAW_v1", &HLT_ZeroBias_HighRateRAW);
+        hlt->SetBranchAddress("HLT_HIZeroBias_v10", &HLT_ZeroBias);
+        hlt->SetBranchAddress("L1_ZeroBias", &L1_ZeroBias);
+    }
 
     hlt->SetBranchAddress("HLT_HIUPC_SingleJet8_NotMBHF2AND_MaxPixelCluster50000_v2_PrescaleNumerator", &HLT_SingleJet8_NotMBHF2AND_presc_num);
     hlt->SetBranchAddress("HLT_HIUPC_SingleJet12_NotMBHF2AND_MaxPixelCluster50000_v2_PrescaleNumerator", &HLT_SingleJet12_NotMBHF2AND_presc_num);
@@ -314,7 +345,6 @@ void tree::Init() {
     hlt->SetBranchAddress("L1_SingleJet24_NotMinimumBiasHF2_AND_BptxAND_Prescl", &L1_SingleJet24_NotMBHF2AND_prescl);
     hlt->SetBranchAddress("L1_SingleJet28_NotMinimumBiasHF2_AND_BptxAND_Prescl", &L1_SingleJet28_NotMBHF2AND_prescl);
     hlt->SetBranchAddress("L1_NotMinimumBiasHF2_AND_BptxAND_Prescl", &L1_NotMBHF2AND_prescl);
-    hlt->SetBranchAddress("L1_ZeroBias", &L1_ZeroBias);
 
     // zdc branches
     zdc->SetBranchAddress("sumPlus", &sumPlus);
@@ -345,9 +375,7 @@ void tree::Init() {
     loadJEC("/u/user/lidakal/UPC2023/CMSSW_13_2_15_OLD/src/PhysicsJetEnergyCorrection/MCTruthStudies/21153_ParallelizationWithCondor/FilesMyFunction_beamAPlusB_Pthat8_26EtaBins_relrsp0to3_allCones_noEventVetoModifiedJetID/ak4pf/ParallelMC_L2Relative_AK4PF.txt");
 
     // Veto map
-    loadVetoMap("/u/user/lidakal/UPC2023/upcJetAnalysis/analyses/common/vetomaps/Summer23BPixPrompt23_RunD_v0.root");
-
-    
+    loadVetoMap("/u/user/lidakal/UPC2023/upcJetAnalysis/analyses/common/vetomaps/Summer23BPixPrompt23_RunD_v0.root");    
 }
 Long64_t tree::GetEntries() {
     return t->GetEntries();
@@ -533,10 +561,11 @@ bool tree::passFilter(Long64_t ientry, bool hltcond=true, bool zdccond=true, boo
     double etamax = 1.;
     if (dijetcond) {
         if (nref < 2) return false;
+        nEntriesPassJetNref++;
         if (jtpt[0] < 30) return false;
+        nEntriesPassJet1Pt++;
         if (jtpt[1] < 20) return false;
-
-        
+        nEntriesPassJet2Pt++;
         if (std::abs(jteta[0]) > etamax || std::abs(jteta[1]) > etamax) return false;
         nEntriesPassJetKin++;
         for (Int_t ijet=0; ijet<2; ijet++) {
@@ -621,8 +650,6 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
             std::cout << "Warning: You have given a DATA file to passFilterRef" << std::endl;
         }
         // if (HLT_ZDC1nOr) return false;
-        // std::cout << "\tHLT passed" << std::endl;
-        nEntriesPassHLT++;
     }
     
     // zdc cuts for 0n0n : irrelevant for ref
@@ -630,7 +657,6 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
         if (!isMC) {
             if (!pass0n0n(sumPlus, sumMinus)) return false;
         }
-        nEntriesPassZDC++;
     }    
     
     // dijet selections
@@ -638,7 +664,6 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
         if (nref < 2) return false;
         if (refpt[0] < 30) return false;
         if (refpt[1] < 20) return false;
-        nEntriesPassJetKin++;
         for (Int_t ijet=0; ijet<2; ijet++) {
             // jet kinematics
             if (std::abs(refeta[ijet]) > 1.) return false;
@@ -654,8 +679,6 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
             
             // std::cout << "Passed jet veto map" << std::endl;
         }
-        nEntriesPassJetID++;
-        nEntriesPassJetVM++;
     }
 
     // additional activiy
@@ -665,10 +688,10 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
             //     jtPfCHM[2], jtPfNHM[2], jtPfCEM[2], jtPfNEM[2], jtPfMUM[2], 
             //     jtPfCHF[2], jtPfNHF[2], jtPfCEF[2], jtPfNEF[2], jtPfMUF[2])
             // && passVetoMap(jteta[2], jtphi[2])
+            && std::abs(refeta[2]) < 1. 
             && refpt[2] > 20) return false;
         // add veto for tracks in forward w pt>6
         // std::cout << "\tAdditional activity passed" << std::endl;
-        nEntriesPassAddAct++;
     }
 
     // rapidity gap
@@ -682,7 +705,6 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
         //     if (!passHFm) return false;
         //     if (!passEC2m) return false;
         // }
-        // nEntriesPassHF++;
 
         // Tracker RG
         // if (FRG_trk>BRG_trk) {
@@ -690,11 +712,47 @@ bool tree::passFilterRef(Long64_t ientry, bool hltcond=true, bool zdccond=true, 
         // } else {
         //     if (BRG_trk<1.2) return false;
         // }
-        // nEntriesPassRG++;
     }
 
-    nEntriesPassAll++;
     // std::cout << "\tAll selections passed for entry " << ientry << std::endl;
+    return true;
+}
+
+bool tree::passFilterGen(Long64_t ientry, bool hltcond=true, bool zdccond=true, bool dijetcond=true, bool activitycond=true, bool rapgapcond=true) {
+    // std::cout << "Filtering entry " << ientry << std::endl;
+    if (!isMC) {
+        std::cout << "Warning: You have given a DATA file to passFilter" << std::endl;
+        return false;
+    }
+    GetEntry(ientry);
+    
+    if (hltcond) {
+        // no hlt cuts at gen
+    }
+    if (zdccond) {
+        // no zdc cuts at gen
+    }    
+    if (dijetcond) {
+        if (ngen < 2) return false;
+        if (genpt[0] < 30) return false;
+        if (genpt[1] < 20) return false;
+        for (Int_t ijet=0; ijet<2; ijet++) {
+            if (std::abs(geneta[ijet]) > 1.) return false;
+            // no jet ID or VM at gen
+            // if (!passVetoMap(geneta[ijet], genphi[ijet])) return false;
+            // std::cout << "Passed jet veto map" << std::endl;
+        }
+    }
+    if (activitycond) {
+        if (ngen>2 
+            && std::abs(geneta[2]) < 1.
+            && genpt[2] > 20) return false;
+        // std::cout << "\tAdditional activity passed" << std::endl;
+    }
+    if (rapgapcond) {
+        // no rapidity gap at gen
+    }
+    // std::cout << "\tAll gen selections passed for entry " << ientry << std::endl;
     return true;
 }
 
@@ -789,6 +847,9 @@ void tree::EntryCount() {
     std::cout << "Total entries: " << nEntries << std::endl;
     std::cout << "Entries passing HLT: " << nEntriesPassHLT << std::endl;
     std::cout << "Entries passing ZDC: " << nEntriesPassZDC << std::endl;
+    std::cout << "Entries passing Jet nref: " << nEntriesPassJetNref << std::endl;
+    std::cout << "Entries passing Jet pt1: " << nEntriesPassJet1Pt << std::endl;
+    std::cout << "Entries passing Jet pt2: " << nEntriesPassJet2Pt << std::endl;
     std::cout << "Entries passing Jet Kinematics: " << nEntriesPassJetKin << std::endl;
     std::cout << "Entries passing Jet ID: " << nEntriesPassJetID << std::endl;
     std::cout << "Entries passing Jet Veto Map: " << nEntriesPassJetVM << std::endl;
