@@ -3,8 +3,10 @@
 void SetGlobalStyle(int font = 43, float pixelSize = 28)
 {
     // Color palette
-
+    gStyle->SetPalette(kViridis);
+    
     // Drawing options
+    gStyle->SetOptTitle(0);
     gStyle->SetErrorX(1);
 
     // Axes (tick labels and titles), per axis
