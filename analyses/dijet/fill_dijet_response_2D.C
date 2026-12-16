@@ -9,7 +9,7 @@ void fill_dijet_response_2D(TString fin="", TString fout="dijet_response_2D.root
     if (fin != "") {
         t.Add(fin);
     } else {
-        t.Add("/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_v2/260908_062207/0000/HiForestMiniAOD_*.root");
+        t.Add("/u/user/lidakal/SE_UserHome/GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2/crab_GNucleus-Diffraction-PhotonBeamA_Pthat10_5p36TeV_v2-forest_lx/261202_080704/0000/merged_HiForestMiniAOD.root");
     }
     t.Init();
 
